@@ -41,18 +41,19 @@ public final class GatewayStore {
 
     private void seed() {
         JSONArray a = new JSONArray();
-        preset(a,"groq","Groq","https://api.groq.com/openai/v1","openai/gpt-oss-120b",100,10,1,true,"Free tier; quotas and model access vary.");
-        preset(a,"openrouter","OpenRouter","https://openrouter.ai/api/v1","meta-llama/llama-3.3-70b-instruct:free",50,20,2,true,"Free-model limits apply.");
-        preset(a,"cloudflare","Cloudflare Workers AI","https://api.cloudflare.com/client/v4/accounts/ACCOUNT_ID/ai/v1","@cf/meta/llama-3.1-8b-instruct-fp8",100,10,3,true,"Replace ACCOUNT_ID with your account ID.");
-        preset(a,"cohere","Cohere","https://api.cohere.com/compatibility/v1","command-r7b-12-2024",1000,20,4,true,"Trial limits vary by account.");
-        preset(a,"modelscope","ModelScope","https://api-inference.modelscope.cn/v1","Qwen/Qwen2.5-72B-Instruct",2000,10,5,true,"Quota and model access vary.");
-        preset(a,"siliconflow","SiliconFlow","https://api.siliconflow.com/v1","deepseek-ai/DeepSeek-V3",0,10,6,true,"Check current free-credit eligibility.");
-        preset(a,"zai","Z.AI","https://api.z.ai/api/paas/v4","glm-4.5-air",0,10,7,true,"Check current free quota.");
-        preset(a,"nvidia","NVIDIA NIM","https://integrate.api.nvidia.com/v1","openai/gpt-oss-120b",0,10,8,true,"Developer quota varies.");
-        preset(a,"gemini","Google Gemini","https://generativelanguage.googleapis.com/v1beta/openai","gemini-2.5-flash",0,10,9,true,"Project-specific quota.");
-        preset(a,"mistral","Mistral","https://api.mistral.ai/v1","mistral-small-latest",0,5,10,false,"API usage may require paid/prepaid access.");
-        preset(a,"cerebras","Cerebras","https://api.cerebras.ai/v1","gpt-oss-120b",0,5,11,false,"Trial eligibility varies.");
-        preset(a,"custom","Custom provider","","",0,0,99,false,"Add an OpenAI-compatible endpoint.");
+        preset(a,"groq","Groq","https://api.groq.com/openai/v1","openai/gpt-oss-120b",100,10,10,true,"Free-plan base cap; provider headers are authoritative.");
+        preset(a,"mistral","Mistral","https://api.mistral.ai/v1","mistral-large-latest",0,0,20,false,"Disabled: Mistral Free mode excludes API usage.");
+        preset(a,"cerebras","Cerebras","https://api.cerebras.ai/v1","gpt-oss-120b",0,0,30,false,"Disabled: trial eligibility requires account verification.");
+        preset(a,"gemini","Google Gemini","https://generativelanguage.googleapis.com/v1beta/openai","gemini-helium",20,5,40,true,"Project-specific free quota; verify model availability with GET /models.");
+        preset(a,"nvidia-nim","NVIDIA NIM","https://integrate.api.nvidia.com/v1","meta/llama-3.3-70b-instruct",0,0,50,false,"Disabled legacy model preset; verify current endpoint access.");
+        preset(a,"cloudflare","Cloudflare Workers AI","https://api.cloudflare.com/client/v4/accounts/ACCOUNT_ID/ai/v1","@cf/meta/llama-3.3-70b-instruct-fp8-fast",0,0,60,true,"Replace ACCOUNT_ID; 10,000 Neurons/day is compute, not request count.");
+        preset(a,"openrouter","OpenRouter","https://openrouter.ai/api/v1","deepseek/deepseek-r1:free",50,20,70,true,"Free variants: limits depend on account credit history and model.");
+        preset(a,"github-models","GitHub Models","https://models.github.ai/inference","openai/gpt-4o-mini",0,0,80,false,"Disabled legacy preset; retired July 30, 2026.");
+        preset(a,"cohere","Cohere","https://api.cohere.com/compatibility/v1","command-r-plus",0,20,90,true,"Trial access and monthly request caps vary.");
+        preset(a,"siliconflow","SiliconFlow","https://api.siliconflow.cn/v1","Qwen/Qwen3-8B",0,0,100,false,"Disabled until a current free model is selected.");
+        preset(a,"zai","Z.AI","https://api.z.ai/api/paas/v4","glm-4.7-flash",0,0,110,true,"Free eligibility depends on account and region.");
+        preset(a,"modelscope","ModelScope","https://api-inference.modelscope.ai/v1","Qwen/Qwen3-8B",200,0,120,true,"200/day conservative local cap; upstream quota varies.");
+        preset(a,"custom","Custom provider","","",0,0,999,false,"Add an OpenAI-compatible endpoint.");
         prefs.edit().putString(PROVIDERS,a.toString()).apply();
     }
 
