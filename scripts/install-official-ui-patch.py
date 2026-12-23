@@ -79,6 +79,7 @@ if marker not in s:
 write_b64(service, s[:s.index(marker)] + "}\n")
 controls = pathlib.Path("web/src/components/GatewayControls.tsx")
 s = controls.read_text()
+s = s.replace("from '../../vendor/chat-demo-src/services/chat/store.js'", "from '../../../vendor/chat-demo-src/services/chat/store.js'")
 s = s.replace("<div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8,",
               '<div data-testid="GatewayControls" style={{ display: \'flex\', flexWrap: \'wrap\', alignItems: \'center\', gap: 8,')
 write_b64(controls, s)
