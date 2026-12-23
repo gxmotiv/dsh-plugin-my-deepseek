@@ -34,7 +34,7 @@ import okio.BufferedSource;
 
 final class DeepSeekWebProxy {
     private static final String UPSTREAM = "https://chat.deepseek.com";
-    private static final Pattern ABSOLUTE = Pattern.compile("(?i)(https?:)?//([a-z0-9.-]+)(:[0-9]+)?(/[^\\s\\"'<>]*)?");
+    private static final Pattern ABSOLUTE = Pattern.compile("(?i)(https?:)?//([a-z0-9.-]+)(:[0-9]+)?(/[^\\s\\"<>]*)?");
     private final Context context;
     private final OkHttpClient client;
     private final ExecutorService workers = Executors.newCachedThreadPool();
@@ -170,7 +170,7 @@ final class DeepSeekWebProxy {
                             lower.equals("connection") || lower.equals("set-cookie") || lower.equals("x-frame-options")) continue;
                     if (lower.equals("content-security-policy") || lower.equals("content-security-policy-report-only")) {
                         String policy = response.header(name);
-                        String cleaned = policy.replaceAll("(?i)(^|;)\\s*frame-ancestors\\s+[^;]*", "");
+                        String cleaned = cleanCsp(policy);
                         head.append(name).append(": ").append(cleaned).append("\r\n");
                     } else if (lower.equals("location")) {
                         head.append("Location: ").append(rewriteUrl(response.header(name))).append("\r\n");
@@ -231,9 +231,10 @@ final class DeepSeekWebProxy {
                 for (String name : response.headers().names()) {
                     String lower = name.toLowerCase(Locale.ROOT);
                     if (lower.equals("x-frame-options") || lower.equals("set-cookie") ||
-                            lower.equals("content-security-policy") || lower.equals("content-security-policy-report-only") ||
                             lower.equals("content-length") || lower.equals("content-encoding") || lower.equals("transfer-encoding")) continue;
-                    if (lower.equals("location")) outHeaders.put(name, rewriteUrl(response.header(name)));
+                    if (lower.equals("content-security-policy") || lower.equals("content-security-policy-report-only"))
+                        outHeaders.put(name, cleanCsp(response.header(name)));
+                    else if (lower.equals("location")) outHeaders.put(name, rewriteUrl(response.header(name)));
                     else outHeaders.put(name, response.header(name));
                 }
                 if (body == null) return new WebResourceResponse(mime, charset, response.code(), response.message(), outHeaders,
@@ -271,7 +272,13 @@ final class DeepSeekWebProxy {
     private String rewriteUrl(String value) {
         if (value == null) return "";
         if (value.startsWith("/")) return baseUrl + value.substring(1);
+        if (!value.matches("(?i)^https?://.*")) value = UPSTREAM + "/" + value;
         return proxyUrl(value);
+    }
+
+    private static String cleanCsp(String policy) {
+        if (policy == null) return "";
+        return policy.replaceAll("(?i)(^|;)\\s*frame-ancestors\\s+[^;]*", "");
     }
 
     private static String line(InputStream in) throws Exception {
