@@ -1,27 +1,33 @@
 package com.wskbuild.mydeepseek;
 
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Message;
 import android.view.Gravity;
 import android.view.ViewGroup;
+import android.webkit.CookieManager;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
-import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 
 import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.BridgeWebChromeClient;
 import com.getcapacitor.BridgeWebViewClient;
 import com.wskbuild.mydeepseek.gateway.LocalGatewayService;
 
 public class MainActivity extends BridgeActivity {
-    private DeepSeekWebProxy webProxy;
+    private static final String DEEPSEEK_URL = "https://chat.deepseek.com/";
+    private static final String MOBILE_UA = "Mozilla/5.0 (Linux; Android 11; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
     private boolean webMode;
     private Button modeButton;
 
@@ -29,10 +35,9 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(DeepSeekHybridAuthPlugin.class);
         registerPlugin(LocalGatewayPlugin.class);
         super.onCreate(savedInstanceState);
-        webProxy = new DeepSeekWebProxy(this);
         startLocalGateway();
-        configureLocalWebView();
-        installWebViewClient();
+        configureWebView();
+        installWebViewClients();
         addModeSwitcher();
         enforceWebViewVersion();
         switchToWeb();
@@ -44,57 +49,113 @@ public class MainActivity extends BridgeActivity {
         else startService(intent);
     }
 
-    private void configureLocalWebView() {
-        Bridge bridge = getBridge();
-        if (bridge == null || bridge.getWebView() == null) return;
-        bridge.getWebView().getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
-        bridge.getWebView().getSettings().setDomStorageEnabled(true);
-        bridge.getWebView().getSettings().setJavaScriptEnabled(true);
+    private void configureWebView() {
+        WebView view = getBridge().getWebView();
+        WebSettings settings = view.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setDatabaseEnabled(true);
+        settings.setJavaScriptCanOpenWindowsAutomatically(true);
+        settings.setSupportMultipleWindows(true);
+        settings.setUserAgentString(MOBILE_UA);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        CookieManager cookies = CookieManager.getInstance();
+        cookies.setAcceptCookie(true);
+        cookies.setAcceptThirdPartyCookies(view, true);
     }
 
-    private void installWebViewClient() {
+    private void installWebViewClients() {
         Bridge bridge = getBridge();
-        if (bridge == null || bridge.getWebView() == null) return;
-        WebView webView = bridge.getWebView();
-        webView.setWebViewClient(new BridgeWebViewClient(bridge) {
-            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                Uri uri = request.getUrl();
-                String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase();
-                if (webMode) {
-                    if (("http".equals(scheme) || "https".equals(scheme)) &&
-                            webProxy.isProxyUrl(uri.toString())) return false;
-                    if ("http".equals(scheme) || "https".equals(scheme)) {
-                        view.loadUrl(webProxy.proxyUrl(uri.toString()));
-                        return true;
-                    }
-                    return true;
-                }
-                return super.shouldOverrideUrlLoading(view, request);
+        WebView view = bridge.getWebView();
+        view.setWebViewClient(new BridgeWebViewClient(bridge) {
+            @Override public boolean shouldOverrideUrlLoading(WebView webView, WebResourceRequest request) {
+                return handleNavigation(webView, request.getUrl().toString(), request.isForMainFrame());
             }
 
-            @Override public void onPageFinished(WebView view, String url) {
-                if (!webMode && url != null && url.startsWith(bridge.getAppUrl())) view.clearHistory();
-                super.onPageFinished(view, url);
+            @Override public boolean shouldOverrideUrlLoading(WebView webView, String url) {
+                return handleNavigation(webView, url, true);
             }
 
-            @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                if (webMode) {
-                    Uri uri = request.getUrl();
-                    String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase();
-                    if (("http".equals(scheme) || "https".equals(scheme)) &&
-                            !webProxy.isProxyUrl(uri.toString())) {
-                        return webProxy.interceptResource(uri.toString(), request.getMethod(), request.getRequestHeaders());
-                    }
-                }
-                return super.shouldInterceptRequest(view, request);
+            @Override public void onPageFinished(WebView webView, String url) {
+                super.onPageFinished(webView, url);
+                if (!webMode && url != null && url.startsWith(bridge.getAppUrl())) webView.clearHistory();
             }
         });
+
+        view.setWebChromeClient(new BridgeWebChromeClient(bridge) {
+            @Override public boolean onCreateWindow(WebView parent, boolean isDialog,
+                                                    boolean isUserGesture, Message resultMsg) {
+                WebView popup = new WebView(MainActivity.this);
+                popup.getSettings().setJavaScriptEnabled(true);
+                popup.getSettings().setDomStorageEnabled(true);
+                popup.setWebViewClient(new WebViewClient() {
+                    @Override public boolean shouldOverrideUrlLoading(WebView child, WebResourceRequest request) {
+                        String url = request.getUrl().toString();
+                        if (request.isForMainFrame()) {
+                            if (isGoogleAccounts(url)) openExternal(url);
+                            else if (isWebUrl(url)) parent.loadUrl(url);
+                            else openExternal(url);
+                            child.destroy();
+                            return true;
+                        }
+                        return false;
+                    }
+
+                    @Override public void onPageStarted(WebView child, String url, android.graphics.Bitmap favicon) {
+                        if (url != null && !url.equals("about:blank")) {
+                            if (isGoogleAccounts(url)) openExternal(url);
+                            else if (isWebUrl(url)) parent.loadUrl(url);
+                            else openExternal(url);
+                            child.stopLoading();
+                            child.destroy();
+                        }
+                    }
+                });
+                WebView.WebViewTransport transport = (WebView.WebViewTransport) resultMsg.obj;
+                transport.setWebView(popup);
+                resultMsg.sendToTarget();
+                return true;
+            }
+        });
+    }
+
+    private boolean handleNavigation(WebView view, String rawUrl, boolean mainFrame) {
+        if (rawUrl == null) return false;
+        Uri uri = Uri.parse(rawUrl);
+        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase();
+        if (webMode && mainFrame && isGoogleAccounts(rawUrl)) {
+            openExternal(rawUrl);
+            return true;
+        }
+        if ("http".equals(scheme) || "https".equals(scheme)) return false;
+        if (mainFrame && !"about".equals(scheme)) openExternal(rawUrl);
+        return true;
+    }
+
+    private boolean isGoogleAccounts(String url) {
+        Uri uri = Uri.parse(url);
+        String host = uri.getHost();
+        return host != null && (host.equalsIgnoreCase("accounts.google.com") ||
+                host.toLowerCase().endsWith(".accounts.google.com"));
+    }
+
+    private boolean isWebUrl(String url) {
+        String scheme = Uri.parse(url).getScheme();
+        return "http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme);
+    }
+
+    private void openExternal(String url) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (ActivityNotFoundException error) {
+            Toast.makeText(this, "No browser is available to open this link.", Toast.LENGTH_LONG).show();
+        }
     }
 
     private void addModeSwitcher() {
         FrameLayout root = findViewById(android.R.id.content);
         modeButton = new Button(this);
-        modeButton.setText("DeepSeek Web");
+        modeButton.setText("Local mode");
         modeButton.setTextColor(Color.WHITE);
         modeButton.setTextSize(13);
         modeButton.setAllCaps(false);
@@ -113,36 +174,32 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void switchToWeb() {
-        try {
-            String url = webProxy.start();
-            webMode = true;
-            modeButton.setText("Local mode");
-            WebView webView = getBridge().getWebView();
-            webView.loadUrl(url);
-        } catch (Exception error) {
-            webMode = false;
-            modeButton.setText("DeepSeek Web");
-            Toast.makeText(this, "Could not start DeepSeek proxy: " + error.getMessage(), Toast.LENGTH_LONG).show();
-        }
+        webMode = true;
+        modeButton.setText("Local mode");
+        WebView view = getBridge().getWebView();
+        CookieManager.getInstance().setAcceptCookie(true);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(view, true);
+        view.loadUrl(DEEPSEEK_URL);
     }
 
     private void switchToLocal() {
         webMode = false;
         modeButton.setText("DeepSeek Web");
-        Bridge bridge = getBridge();
-        if (bridge != null && bridge.getWebView() != null) bridge.getWebView().loadUrl(bridge.getAppUrl());
+        WebView view = getBridge().getWebView();
+        view.loadUrl(getBridge().getAppUrl());
+    }
+
+    @Override public void onPause() {
+        CookieManager.getInstance().flush();
+        super.onPause();
     }
 
     @Override public void onBackPressed() {
+        WebView view = getBridge() == null ? null : getBridge().getWebView();
         if (webMode) {
-            WebView webView = getBridge() == null ? null : getBridge().getWebView();
-            if (webView != null && webView.canGoBack()) {
-                android.webkit.WebBackForwardList history = webView.copyBackForwardList();
-                int previous = history.getCurrentIndex() - 1;
-                if (previous >= 0 && webProxy.isProxyUrl(history.getItemAtIndex(previous).getUrl())) {
-                    webView.goBack();
-                    return;
-                }
+            if (view != null && view.canGoBack()) {
+                view.goBack();
+                return;
             }
             switchToLocal();
             return;
@@ -156,10 +213,5 @@ public class MainActivity extends BridgeActivity {
 
     private void enforceWebViewVersion() {
         if (!WebViewGate.isSupported()) WebViewGate.showUnsupported(this);
-    }
-
-    @Override public void onDestroy() {
-        if (webProxy != null) webProxy.stop();
-        super.onDestroy();
     }
 }
