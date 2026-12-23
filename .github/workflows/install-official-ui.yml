@@ -58,28 +58,28 @@ jobs:
               if old not in s: raise SystemExit('Patch anchor missing in '+path+': '+old[:70])
               p.write_text(s.replace(old,new,1))
           sd='vendor/chat-demo-src/components/settings/SettingsDialog.tsx'
-          replace(sd,"import { AccountField } from '../../../../web/src/components/AccountField.js'\\n","import { AccountField } from '../../../../web/src/components/AccountField.js'\\nimport { ProviderSettings } from '../../../../web/src/components/ProviderSettings.js'\\n")
+          replace(sd,"import { AccountField } from '../../../../web/src/components/AccountField.js'\n","import { AccountField } from '../../../../web/src/components/AccountField.js'\nimport { ProviderSettings } from '../../../../web/src/components/ProviderSettings.js'\n")
           replace(sd,"const sections: { value: SettingsSection; label: TranslationKey; icon: ReactNode }[] = [","const sections: { value: SettingsSection; label: TranslationKey | 'Models'; icon: ReactNode }[] = [")
-          replace(sd,"  { value: 'data', label: 'settingDialogAsideDataOptionLabel', icon: <IconDataOutline16 /> },\\n]","  { value: 'data', label: 'settingDialogAsideDataOptionLabel', icon: <IconDataOutline16 /> },\\n  { value: 'models', label: 'Models', icon: <IconSettingsOutline16 /> },\\n]")
+          replace(sd,"  { value: 'data', label: 'settingDialogAsideDataOptionLabel', icon: <IconDataOutline16 /> },\n]","  { value: 'data', label: 'settingDialogAsideDataOptionLabel', icon: <IconDataOutline16 /> },\n  { value: 'models', label: 'Models', icon: <IconSettingsOutline16 /> },\n]")
           replace(sd,'{t(item.label)}',"{item.label === 'Models' ? 'Models' : t(item.label)}")
           replace(sd,"{section === 'general' ? (","{section === 'models' ? <ProviderSettings /> : section === 'general' ? (")
           st='vendor/chat-demo-src/components/settings/settingsDialogState.ts'
           replace(st,"export type SettingsSection = 'general' | 'data'","export type SettingsSection = 'general' | 'data' | 'models'")
           mobile='web/src/entries/mobile.tsx'
-          replace(mobile,"import { ExperienceNotice } from '../components/ExperienceNotice.js'\\n","import { ExperienceNotice } from '../components/ExperienceNotice.js'\\nimport { GatewayControls } from '../components/GatewayControls.js'\\n")
-          replace(mobile,"{__CHAT_MEMORY_ONLY__ ? <ExperienceNotice /> : null}\\n    <div style={{ position: 'relative', flex: '1 1 auto', minHeight: 0 }}>","{__CHAT_MEMORY_ONLY__ ? <ExperienceNotice /> : null}\\n    <GatewayControls />\\n    <div style={{ position: 'relative', flex: '1 1 auto', minHeight: 0 }}>")
+          replace(mobile,"import { ExperienceNotice } from '../components/ExperienceNotice.js'\n","import { ExperienceNotice } from '../components/ExperienceNotice.js'\nimport { GatewayControls } from '../components/GatewayControls.js'\n")
+          replace(mobile,"{__CHAT_MEMORY_ONLY__ ? <ExperienceNotice /> : null}\n    <div style={{ position: 'relative', flex: '1 1 auto', minHeight: 0 }}>","{__CHAT_MEMORY_ONLY__ ? <ExperienceNotice /> : null}\n    <GatewayControls />\n    <div style={{ position: 'relative', flex: '1 1 auto', minHeight: 0 }}>")
           account=Path('web/src/components/AccountField.tsx'); s=account.read_text()
-          s=s.replace("import { ProviderSettings } from './ProviderSettings.js'\\n",'').replace("import { isLocalGatewayMode } from '../shared/local-gateway.js'\\n",'')
+          s=s.replace("import { ProviderSettings } from './ProviderSettings.js'\n",'').replace("import { isLocalGatewayMode } from '../shared/local-gateway.js'\n",'')
           s=s.replace("return <>{accountRow}<HybridTokenSettings />{isLocalGatewayMode() ? <ProviderSettings /> : null}</>","return <>{accountRow}<HybridTokenSettings /></>"); account.write_text(s)
           plugin=Path('android/android/app/src/main/java/com/wskbuild/mydeepseek/LocalGatewayPlugin.java'); s=plugin.read_text()
-          s=s.replace('import com.wskbuild.mydeepseek.gateway.LocalGatewayService;\\n','import com.wskbuild.mydeepseek.gateway.LocalGatewayService;\\nimport com.wskbuild.mydeepseek.gateway.GatewayStore;\\n').replace('new LocalGatewayService.GatewayStore(getContext())','new GatewayStore(getContext())'); plugin.write_text(s)
+          s=s.replace('import com.wskbuild.mydeepseek.gateway.LocalGatewayService;\n','import com.wskbuild.mydeepseek.gateway.LocalGatewayService;\nimport com.wskbuild.mydeepseek.gateway.GatewayStore;\n').replace('new LocalGatewayService.GatewayStore(getContext())','new GatewayStore(getContext())'); plugin.write_text(s)
           controls=Path('web/src/components/GatewayControls.tsx'); s=controls.read_text()
-          s=s.replace("<div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8,", "<div data-testid=\\\"GatewayControls\\\" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8,"); controls.write_text(s)
+          s=s.replace("<div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8,", "<div data-testid=\"GatewayControls\" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8,"); controls.write_text(s)
           for name in ['vendor/chat-demo-src/i18n/en.ts','vendor/chat-demo-src/i18n/zh.ts']:
               p=Path(name); s=p.read_text().replace('settingsCompactionHarness','settingsCompactionDeepSeek').replace('DeepSeek Harness (default)','DeepSeek (default)').replace('DeepSeek Harness（默认）','DeepSeek（默认）'); p.write_text(s)
           p=Path(sd); p.write_text(p.read_text().replace('settingsCompactionHarness','settingsCompactionDeepSeek'))
-          p=Path('locale/en.json'); d=json.loads(p.read_text()); d['meta']['description']='A native DeepSeek chat app with local conversations, account sign-in, provider routing, and local encrypted credentials.'; p.write_text(json.dumps(d,ensure_ascii=False,indent=2)+'\\n')
-          p=Path('package.json'); d=json.loads(p.read_text()); d['description']='Unofficial DeepSeek chat app with local conversation storage and an optional local multi-provider gateway.'; d['keywords']=[x for x in d.get('keywords',[]) if 'harness' not in x.lower() and x.lower()!='dsh']; p.write_text(json.dumps(d,ensure_ascii=False,indent=2)+'\\n')
+          p=Path('locale/en.json'); d=json.loads(p.read_text()); d['meta']['description']='A native DeepSeek chat app with local conversations, account sign-in, provider routing, and local encrypted credentials.'; p.write_text(json.dumps(d,ensure_ascii=False,indent=2)+'\n')
+          p=Path('package.json'); d=json.loads(p.read_text()); d['description']='Unofficial DeepSeek chat app with local conversation storage and an optional local multi-provider gateway.'; d['keywords']=[x for x in d.get('keywords',[]) if 'harness' not in x.lower() and x.lower()!='dsh']; p.write_text(json.dumps(d,ensure_ascii=False,indent=2)+'\n')
           PY
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
