@@ -34,21 +34,28 @@ jobs:
           fi
           yes | "$sdkmanager" --licenses > /dev/null 2>&1 || true
           "$sdkmanager" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
-          echo "platforms:" && ls "$ANDROID_HOME/platforms"
-          echo "build-tools:" && ls "$ANDROID_HOME/build-tools"
-      - name: Restore patch, wire UI, commit and build
+      - name: Install direct WebView mode, commit and build
         shell: bash
         run: |
           set -euo pipefail
           python3 scripts/install-official-ui-patch.py
           python3 scripts/install-deepseek-web-mode.py
-          test ! -f android/android/app/src/main/java/com/wskbuild/mydeepseek/DeepSeekAccountPlugin.java || { echo 'Obsolete DSH OAuth plugin must remain deleted'; exit 1; }
-          grep -q 'DeepSeekWebProxy' android/android/app/src/main/java/com/wskbuild/mydeepseek/MainActivity.java || { echo 'DeepSeek Web mode is not wired into MainActivity'; exit 1; }
+          test ! -f android/android/app/src/main/java/com/wskbuild/mydeepseek/DeepSeekAccountPlugin.java
+          test ! -f android/android/app/src/main/java/com/wskbuild/mydeepseek/DeepSeekWebProxy.java
+          test ! -f android/android/app/src/main/java/com/wskbuild/mydeepseek/EncryptedDeepSeekCookieJar.java
+          grep -q 'https://chat.deepseek.com/' android/android/app/src/main/java/com/wskbuild/mydeepseek/MainActivity.java
+          grep -q 'setAcceptThirdPartyCookies(view, true)' android/android/app/src/main/java/com/wskbuild/mydeepseek/MainActivity.java
+          grep -q 'CookieManager.getInstance().flush' android/android/app/src/main/java/com/wskbuild/mydeepseek/MainActivity.java
+          grep -q 'BridgeWebChromeClient' android/android/app/src/main/java/com/wskbuild/mydeepseek/MainActivity.java
+          grep -q 'accounts.google.com' android/android/app/src/main/java/com/wskbuild/mydeepseek/MainActivity.java
+          if grep -Raq 'platform.deepseek.com/auth-api/v0/dsh/auth_init' web/src vendor/chat-demo-src; then
+            echo 'DSH OAuth endpoint remains in web assets'; exit 1
+          fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -A -- . ':!.github/workflows/**'
           if ! git diff --cached --quiet; then
-            git commit -m 'Wire DeepSeek models UI and persistent local gateway store'
+            git commit -m 'Replace DeepSeek reverse proxy with direct WebView mode'
             git push origin HEAD:main
           fi
           pnpm install --frozen-lockfile
@@ -62,16 +69,16 @@ jobs:
           ./gradlew assembleDebug --console=plain
           cd ../..
           ASSETS='android/android/app/src/main/assets/public'
-          test -d "$ASSETS" || { echo "Missing synced assets: $ASSETS"; exit 1; }
-          grep -Raq 'ProviderSettings' "$ASSETS" || { echo 'ProviderSettings missing from synced assets'; exit 1; }
-          grep -Raq 'GatewayControls' "$ASSETS" || { echo 'GatewayControls missing from synced assets'; exit 1; }
-          grep -Raq 'Models' "$ASSETS" || { echo 'Models tab missing from synced assets'; exit 1; }
-          grep -Raq 'DeepSeek hybrid token & backup' "$ASSETS" || { echo 'Editable userToken/GitHub Gist controls missing from synced assets'; exit 1; }
-          grep -q 'DeepSeekHybridAuthPlugin.class' android/android/app/src/main/java/com/wskbuild/mydeepseek/MainActivity.java || { echo 'Hybrid userToken/GitHub plugin registration missing'; exit 1; }
-          grep -q 'LocalGatewayPlugin.class' android/android/app/src/main/java/com/wskbuild/mydeepseek/MainActivity.java || { echo 'Local gateway plugin registration missing'; exit 1; }
-          if grep -Raiq 'DeepSeek Harness' "$ASSETS"; then echo 'Old app-controlled DeepSeek Harness branding remains'; exit 1; fi
-          if grep -Raiq 'platform.deepseek.com/auth-api/v0/dsh/auth_init' "$ASSETS"; then echo 'DSH OAuth endpoint remains in synced assets'; exit 1; fi
-          echo 'Verified Models, ProviderSettings, GatewayControls and token/Gist controls; DSH OAuth endpoint and old app-controlled branding are absent.'
+          test -d "$ASSETS"
+          grep -Raq 'ProviderSettings' "$ASSETS"
+          grep -Raq 'GatewayControls' "$ASSETS"
+          grep -Raq 'Models' "$ASSETS"
+          grep -Raq 'DeepSeek hybrid token & backup' "$ASSETS"
+          grep -q 'DeepSeekHybridAuthPlugin.class' android/android/app/src/main/java/com/wskbuild/mydeepseek/MainActivity.java
+          grep -q 'LocalGatewayPlugin.class' android/android/app/src/main/java/com/wskbuild/mydeepseek/MainActivity.java
+          if grep -Raiq 'DeepSeek Harness' "$ASSETS"; then echo 'Old app-controlled branding remains'; exit 1; fi
+          if grep -Raiq 'platform.deepseek.com/auth-api/v0/dsh/auth_init' "$ASSETS"; then echo 'DSH OAuth endpoint remains'; exit 1; fi
+          echo 'Verified local UI, provider/gateway controls, token/Gist settings, direct DeepSeek URL and absence of proxy/DSH OAuth.'
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
