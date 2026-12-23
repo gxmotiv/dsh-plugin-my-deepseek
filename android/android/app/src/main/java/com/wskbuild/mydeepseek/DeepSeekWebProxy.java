@@ -287,9 +287,11 @@ final class DeepSeekWebProxy {
         return proxyUrl(value);
     }
 
-    private static String cleanCsp(String policy) {
+    private String cleanCsp(String policy) {
         if (policy == null) return "";
-        return policy.replaceAll("(?i)(^|;)\\s*frame-ancestors\\s+[^;]*", "");
+        String cleaned = policy.replaceAll("(?i)(^|;)\\s*frame-ancestors\\s+[^;]*", "");
+        String localOrigin = baseUrl.substring(0, baseUrl.indexOf("/", 7));
+        return cleaned.replaceAll("(?i)https?://[^\\s;]+", Matcher.quoteReplacement(localOrigin));
     }
 
     private static String line(InputStream in) throws Exception {
