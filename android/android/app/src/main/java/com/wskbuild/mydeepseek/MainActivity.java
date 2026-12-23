@@ -35,6 +35,7 @@ public class MainActivity extends BridgeActivity {
         installWebViewClient();
         addModeSwitcher();
         enforceWebViewVersion();
+        switchToWeb();
     }
 
     private void startLocalGateway() {
