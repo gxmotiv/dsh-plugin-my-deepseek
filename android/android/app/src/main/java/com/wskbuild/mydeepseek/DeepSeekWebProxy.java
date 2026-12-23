@@ -143,7 +143,7 @@ final class DeepSeekWebProxy {
             }
             if (headers.containsKey("origin")) rb.header("Origin", UPSTREAM);
             if (headers.containsKey("referer")) rb.header("Referer", UPSTREAM + "/");
-            if (!method.equals("GET") && !method.equals("HEAD")) {
+            if (!method.equals("GET") && !method.equals("HEAD") && !method.equals("OPTIONS")) {
                 MediaType mt = MediaType.parse(headers.getOrDefault("content-type", "application/octet-stream"));
                 rb.method(method, RequestBody.create(body, mt));
             } else rb.method(method, null);
@@ -205,8 +205,12 @@ final class DeepSeekWebProxy {
     }
 
 
-    WebResourceResponse interceptResource(String absoluteUrl, Map<String,String> incoming) {
+    WebResourceResponse interceptResource(String absoluteUrl, String method, Map<String,String> incoming) {
         try {
+            if (!"GET".equalsIgnoreCase(method) && !"HEAD".equalsIgnoreCase(method) && !"OPTIONS".equalsIgnoreCase(method))
+                return new WebResourceResponse("text/plain", "UTF-8", 403, "Blocked",
+                        java.util.Collections.singletonMap("Cache-Control", "no-store"),
+                        new java.io.ByteArrayInputStream("External POST must use the rewritten proxy URL".getBytes(StandardCharsets.UTF_8)));
             Uri uri = Uri.parse(absoluteUrl);
             String host = uri.getHost();
             if (host == null) return null;
@@ -214,7 +218,7 @@ final class DeepSeekWebProxy {
             if (path == null || path.isEmpty()) path = "/";
             String target = "https://" + host + path +
                     (uri.getEncodedQuery() == null ? "" : "?" + uri.getEncodedQuery());
-            Request.Builder rb = new Request.Builder().url(target).get();
+            Request.Builder rb = new Request.Builder().url(target).method(method.toUpperCase(Locale.ROOT), null);
             for (Map.Entry<String,String> entry : incoming.entrySet()) {
                 String key = entry.getKey().toLowerCase(Locale.ROOT);
                 if (key.equals("host") || key.equals("cookie") || key.equals("origin") ||
@@ -230,10 +234,16 @@ final class DeepSeekWebProxy {
                 String mime = parsed == null ? "application/octet-stream" : parsed.type() + "/" + parsed.subtype();
                 String charset = parsed == null || parsed.charset() == null ? "UTF-8" : parsed.charset().name();
                 LinkedHashMap<String,String> outHeaders = new LinkedHashMap<>();
+                String localOrigin = baseUrl.substring(0, baseUrl.indexOf("/", 7));
+                outHeaders.put("Access-Control-Allow-Origin", localOrigin);
+                outHeaders.put("Access-Control-Allow-Credentials", "true");
+                outHeaders.put("Vary", "Origin");
                 for (String name : response.headers().names()) {
                     String lower = name.toLowerCase(Locale.ROOT);
                     if (lower.equals("x-frame-options") || lower.equals("set-cookie") ||
-                            lower.equals("content-length") || lower.equals("content-encoding") || lower.equals("transfer-encoding")) continue;
+                            lower.equals("access-control-allow-origin") || lower.equals("access-control-allow-credentials") ||
+                            lower.equals("vary") || lower.equals("content-length") || lower.equals("content-encoding") ||
+                            lower.equals("transfer-encoding")) continue;
                     if (lower.equals("content-security-policy") || lower.equals("content-security-policy-report-only"))
                         outHeaders.put(name, cleanCsp(response.header(name)));
                     else if (lower.equals("location")) outHeaders.put(name, rewriteUrl(response.header(name)));
