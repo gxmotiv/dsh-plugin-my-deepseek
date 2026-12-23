@@ -221,7 +221,7 @@ public final class LocalGatewayService extends Service {
     private void chatInternal(JSONObject input, String origin, OutputStream clientOut, boolean anthropic, boolean high) throws Exception {
         String askedModel = input.optString("model", "auto");
         JSONArray candidates = store.candidates(askedModel);
-        int maxAttempts = high ? Math.min(4, candidates.length()) : Math.min(2, candidates.length());
+        int maxAttempts = candidates.length();
         if (maxAttempts == 0) { writeJson(clientOut, 503, error("No enabled provider has a saved key and matching model"), origin); return; }
         int retrySeconds = 0;
         boolean sawRateLimit = false;
@@ -262,7 +262,7 @@ public final class LocalGatewayService extends Service {
                     retrySeconds = Math.max(retrySeconds, retryAfter(upstream.header("retry-after")));
                     if (code == 429) sawRateLimit = true;
                     lastFailure = "Provider " + id + " returned HTTP " + code + ": " + clip(message, 700);
-                    if (code == 429 || code >= 500) { upstream.close(); continue; }
+                    if (code == 401 || code == 403 || code == 429 || code >= 500) { upstream.close(); continue; }
                     writeProviderError(clientOut, origin, code, id, lastFailure, retrySeconds); return;
                 }
                 responseStarted = true;
