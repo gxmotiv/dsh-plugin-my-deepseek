@@ -34,7 +34,7 @@ import okio.BufferedSource;
 
 final class DeepSeekWebProxy {
     private static final String UPSTREAM = "https://chat.deepseek.com";
-    private static final Pattern ABSOLUTE = Pattern.compile("(?i)(https?:)?//([a-z0-9.-]+)(:[0-9]+)?(/[^\\s\\"<>]*)?");
+    private static final Pattern ABSOLUTE = Pattern.compile("(?i)(https?:)?//([a-z0-9.-]+)(:[0-9]+)?(/[^\\s\"<>]*)?");
     private final Context context;
     private final OkHttpClient client;
     private final ExecutorService workers = Executors.newCachedThreadPool();
