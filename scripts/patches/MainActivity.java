@@ -72,6 +72,11 @@ public class MainActivity extends BridgeActivity {
                 return super.shouldOverrideUrlLoading(view, request);
             }
 
+            @Override public void onPageFinished(WebView view, String url) {
+                if (!webMode && url != null && url.startsWith(bridge.getAppUrl())) view.clearHistory();
+                super.onPageFinished(view, url);
+            }
+
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 if (webMode) {
                     Uri uri = request.getUrl();
