@@ -39,6 +39,7 @@ public class MainActivity extends BridgeActivity {
     @Override public void onCreate(Bundle savedInstanceState) {
         registerPlugin(DeepSeekHybridAuthPlugin.class);
         registerPlugin(LocalGatewayPlugin.class);
+        registerPlugin(WorkspacePlugin.class);
         super.onCreate(savedInstanceState);
         startLocalGateway();
         configureWebView();
