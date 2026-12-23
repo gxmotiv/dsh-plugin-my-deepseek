@@ -96,6 +96,7 @@ jobs:
               p=Path(name); s=p.read_text().replace('settingsCompactionHarness','settingsCompactionDeepSeek').replace('DeepSeek Harness (default)','DeepSeek (default)').replace('DeepSeek Harness（默认）','DeepSeek（默认）'); write_b64(name,s)
           p=Path(sd); write_b64(sd,p.read_text().replace('settingsCompactionHarness','settingsCompactionDeepSeek'))
           p=Path('locale/en.json'); d=json.loads(p.read_text()); d['meta']['description']='A native DeepSeek chat app with local conversations, account sign-in, provider routing, and local encrypted credentials.'; write_b64(p,json.dumps(d,ensure_ascii=False,indent=2)+'\n')
+          p=Path('locale/zh.json'); d=json.loads(p.read_text()); d['meta']['description']='DeepSeek 原生聊天应用，支持本地会话、账号登录、模型供应商路由和本地加密凭据。'; write_b64(p,json.dumps(d,ensure_ascii=False,indent=2)+'\n')
           p=Path('package.json'); d=json.loads(p.read_text()); d['description']='Unofficial DeepSeek chat app with local conversation storage and an optional local multi-provider gateway.'; d['keywords']=[x for x in d.get('keywords',[]) if 'harness' not in x.lower() and x.lower()!='dsh']; write_b64(p,json.dumps(d,ensure_ascii=False,indent=2)+'\n')
           PY
           git config user.name 'github-actions[bot]'
