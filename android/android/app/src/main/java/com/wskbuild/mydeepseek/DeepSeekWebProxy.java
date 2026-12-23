@@ -3,6 +3,7 @@ package com.wskbuild.mydeepseek;
 import android.content.Context;
 import android.net.Uri;
 import android.util.Base64;
+import android.webkit.WebResourceResponse;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
@@ -15,6 +16,8 @@ import java.net.Socket;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import java.util.Map;
+import java.util.LinkedHashMap;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -113,8 +116,7 @@ final class DeepSeekWebProxy {
             String host = "chat.deepseek.com";
             String upstreamPath = path;
             String prefix = "/" + secret;
-            if (!path.startsWith(prefix)) { writeError(out, 404, "Not found"); return; }
-            String tail = path.substring(prefix.length());
+            String tail = path.startsWith(prefix) ? path.substring(prefix.length()) : path;
             if (tail.startsWith("/_p/")) {
                 int slash = tail.indexOf('/', 4);
                 String encodedHost = slash < 0 ? tail.substring(4) : tail.substring(4, slash);
@@ -154,7 +156,10 @@ final class DeepSeekWebProxy {
                 ByteArrayOutputStream bytes = null;
                 if (responseBody != null && text && !stream) {
                     bytes = new ByteArrayOutputStream();
-                    responseBody.byteStream().transferTo(bytes);
+                    InputStream page = responseBody.byteStream();
+                    byte[] pageBuffer = new byte[16384];
+                    int pageRead;
+                    while ((pageRead = page.read(pageBuffer)) != -1) bytes.write(pageBuffer, 0, pageRead);
                 }
                 StringBuilder head = new StringBuilder("HTTP/1.1 ").append(code).append(' ')
                         .append(response.message()).append("\r\n");
@@ -194,6 +199,58 @@ final class DeepSeekWebProxy {
             }
         } catch (Exception e) {
             android.util.Log.w("DeepSeekWebProxy", "proxy request failed: " + e.getClass().getSimpleName());
+        }
+    }
+
+
+    WebResourceResponse interceptResource(String absoluteUrl, Map<String,String> incoming) {
+        try {
+            Uri uri = Uri.parse(absoluteUrl);
+            String host = uri.getHost();
+            if (host == null) return null;
+            String path = uri.getEncodedPath();
+            if (path == null || path.isEmpty()) path = "/";
+            String target = "https://" + host + path +
+                    (uri.getEncodedQuery() == null ? "" : "?" + uri.getEncodedQuery());
+            Request.Builder rb = new Request.Builder().url(target).get();
+            for (Map.Entry<String,String> entry : incoming.entrySet()) {
+                String key = entry.getKey().toLowerCase(Locale.ROOT);
+                if (key.equals("host") || key.equals("cookie") || key.equals("origin") ||
+                        key.equals("referer") || key.equals("accept-encoding") || key.startsWith("sec-fetch-")) continue;
+                rb.header(entry.getKey(), entry.getValue());
+            }
+            if (incoming.containsKey("Origin")) rb.header("Origin", UPSTREAM);
+            if (incoming.containsKey("Referer")) rb.header("Referer", UPSTREAM + "/");
+            try (Response response = client.newCall(rb.build()).execute()) {
+                ResponseBody body = response.body();
+                String contentType = response.header("Content-Type", "application/octet-stream");
+                MediaType parsed = MediaType.parse(contentType);
+                String mime = parsed == null ? "application/octet-stream" : parsed.type() + "/" + parsed.subtype();
+                String charset = parsed == null || parsed.charset() == null ? "UTF-8" : parsed.charset().name();
+                LinkedHashMap<String,String> outHeaders = new LinkedHashMap<>();
+                for (String name : response.headers().names()) {
+                    String lower = name.toLowerCase(Locale.ROOT);
+                    if (lower.equals("x-frame-options") || lower.equals("set-cookie") ||
+                            lower.equals("content-security-policy") || lower.equals("content-security-policy-report-only") ||
+                            lower.equals("content-length") || lower.equals("content-encoding") || lower.equals("transfer-encoding")) continue;
+                    if (lower.equals("location")) outHeaders.put(name, rewriteUrl(response.header(name)));
+                    else outHeaders.put(name, response.header(name));
+                }
+                if (body == null) return new WebResourceResponse(mime, charset, response.code(), response.message(), outHeaders,
+                        new java.io.ByteArrayInputStream(new byte[0]));
+                boolean text = contentType.contains("text/") || contentType.contains("javascript") ||
+                        contentType.contains("json") || contentType.contains("xml") || contentType.contains("svg");
+                InputStream stream;
+                if (text) stream = new java.io.ByteArrayInputStream(rewriteBody(new String(body.bytes(), StandardCharsets.UTF_8))
+                        .getBytes(StandardCharsets.UTF_8));
+                else stream = body.byteStream();
+                return new WebResourceResponse(mime, charset, response.code(), response.message(), outHeaders, stream);
+            }
+        } catch (Exception e) {
+            byte[] error = ("DeepSeek proxy error: " + e.getClass().getSimpleName()).getBytes(StandardCharsets.UTF_8);
+            return new WebResourceResponse("text/plain", "UTF-8", 502, "Proxy error",
+                    java.util.Collections.singletonMap("Cache-Control", "no-store"),
+                    new java.io.ByteArrayInputStream(error));
         }
     }
 
