@@ -1,8 +1,6 @@
 name: Install official UI and local gateway
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
 permissions:
   contents: write
 jobs:
@@ -43,6 +41,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/install-official-ui-patch.py
+          python3 scripts/install-deepseek-web-mode.py
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -A -- . ':!.github/workflows/**'
@@ -65,8 +64,10 @@ jobs:
           grep -Raq 'ProviderSettings' "$ASSETS" || { echo 'ProviderSettings missing from synced assets'; exit 1; }
           grep -Raq 'GatewayControls' "$ASSETS" || { echo 'GatewayControls missing from synced assets'; exit 1; }
           grep -Raq 'Models' "$ASSETS" || { echo 'Models tab missing from synced assets'; exit 1; }
+          grep -Raq 'HybridTokenSettings' "$ASSETS" || { echo 'Editable userToken/GitHub Gist controls missing from synced assets'; exit 1; }
           if grep -Raiq 'DeepSeek Harness' "$ASSETS"; then echo 'Old app-controlled DeepSeek Harness branding remains'; exit 1; fi
-          echo 'Verified Models, ProviderSettings and GatewayControls in synced Android assets; old app-controlled branding is absent.'
+          if grep -Raiq 'platform.deepseek.com/auth-api/v0/dsh/auth_init' "$ASSETS"; then echo 'DSH OAuth endpoint remains in synced assets'; exit 1; fi
+          echo 'Verified Models, ProviderSettings, GatewayControls and token/Gist controls; DSH OAuth endpoint and old app-controlled branding are absent.'
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
