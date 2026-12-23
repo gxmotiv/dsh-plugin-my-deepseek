@@ -43,6 +43,8 @@ def replace(path, old, new):
     p = pathlib.Path(path)
     s = p.read_text()
     if old not in s:
+        if new in s:
+            return
         raise SystemExit("Patch anchor missing in " + path + ": " + old[:70])
     write_b64(path, s.replace(old, new, 1))
 
@@ -74,9 +76,8 @@ write_b64(plugin, s)
 service = pathlib.Path("android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/LocalGatewayService.java")
 s = service.read_text()
 marker = "    /** Encrypted provider credentials and non-secret provider configuration. */"
-if marker not in s:
-    raise SystemExit("Nested GatewayStore block not found in LocalGatewayService.java")
-write_b64(service, s[:s.index(marker)] + "}\n")
+if marker in s:
+    write_b64(service, s[:s.index(marker)] + "}\n")
 controls = pathlib.Path("web/src/components/GatewayControls.tsx")
 s = controls.read_text()
 s = s.replace("from '../../vendor/chat-demo-src/services/chat/store.js'", "from '../../../vendor/chat-demo-src/services/chat/store.js'")
