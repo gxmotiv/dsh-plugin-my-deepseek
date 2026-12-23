@@ -219,8 +219,8 @@ final class DeepSeekWebProxy {
                         key.equals("referer") || key.equals("accept-encoding") || key.startsWith("sec-fetch-")) continue;
                 rb.header(entry.getKey(), entry.getValue());
             }
-            if (incoming.containsKey("Origin")) rb.header("Origin", UPSTREAM);
-            if (incoming.containsKey("Referer")) rb.header("Referer", UPSTREAM + "/");
+            rb.header("Origin", UPSTREAM);
+            rb.header("Referer", UPSTREAM + "/");
             try (Response response = client.newCall(rb.build()).execute()) {
                 ResponseBody body = response.body();
                 String contentType = response.header("Content-Type", "application/octet-stream");
@@ -241,11 +241,10 @@ final class DeepSeekWebProxy {
                         new java.io.ByteArrayInputStream(new byte[0]));
                 boolean text = contentType.contains("text/") || contentType.contains("javascript") ||
                         contentType.contains("json") || contentType.contains("xml") || contentType.contains("svg");
-                InputStream stream;
-                if (text) stream = new java.io.ByteArrayInputStream(rewriteBody(new String(body.bytes(), StandardCharsets.UTF_8))
-                        .getBytes(StandardCharsets.UTF_8));
-                else stream = body.byteStream();
-                return new WebResourceResponse(mime, charset, response.code(), response.message(), outHeaders, stream);
+                byte[] raw = body.bytes();
+                byte[] output = text ? rewriteBody(new String(raw, StandardCharsets.UTF_8)).getBytes(StandardCharsets.UTF_8) : raw;
+                return new WebResourceResponse(mime, charset, response.code(), response.message(), outHeaders,
+                        new java.io.ByteArrayInputStream(output));
             }
         } catch (Exception e) {
             byte[] error = ("DeepSeek proxy error: " + e.getClass().getSimpleName()).getBytes(StandardCharsets.UTF_8);
