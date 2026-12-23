@@ -1,11 +1,9 @@
 {
   "name": "dsh-plugin-my-deepseek",
   "version": "0.1.5",
-  "description": "Unofficial DeepSeek chat app replica for DeepSeek Harness, with local conversation storage.",
+  "description": "Unofficial DeepSeek chat app with local conversation storage and an optional local multi-provider gateway.",
   "keywords": [
-    "dsh",
     "deepseek",
-    "deepseek-harness",
     "plugin",
     "chat",
     "web-ui"

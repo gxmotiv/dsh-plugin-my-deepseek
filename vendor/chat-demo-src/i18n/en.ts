@@ -133,7 +133,7 @@ export const en = {
   uploadNeedsApiKey: 'Attachments need a signed-in account or an API Key',
   settingsCompaction: 'Context compaction',
   settingsCompactionNone: 'Off (original behaviour)',
-  settingsCompactionHarness: 'DeepSeek Harness (default)',
+  settingsCompactionDeepSeek: 'DeepSeek (default)',
   settingsCompactionClaude: 'Claude auto-compaction',
   settingsCompactionLibrechat: 'LibreChat',
   settingsCompactionOpenwebui: 'Open WebUI',

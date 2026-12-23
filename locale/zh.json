@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "My DeepSeek",
-    "description": "在 DeepSeek Harness 里原生复刻 DeepSeek 聊天 App 的体验：官方前端与字标、深度思考与联网搜索、可导入官方 App 导出的 ZIP 历史；对话记录保存在本地磁盘。"
+    "description": "DeepSeek 原生聊天应用，支持本地会话、账号登录、模型供应商路由和本地加密凭据。"
   }
 }

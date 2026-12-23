@@ -36,6 +36,7 @@ import { Select } from '../base/Select.js'
 import { showToast } from '../base/toastState.js'
 import { ApiKeyConfirm, ApiKeyField, useApiKeyEditor } from './ApiKeyField.js'
 import { AccountField } from '../../../../web/src/components/AccountField.js'
+import { ProviderSettings } from '../../../../web/src/components/ProviderSettings.js'
 import { ImportFromLink } from '../../../../web/src/components/ImportFromLink.js'
 import { canImportFromLink } from '../../../../web/src/shared/import-download.js'
 import { VersionRow } from '../../../../web/src/components/VersionRow.js'
@@ -53,13 +54,14 @@ export const SettingsDialog = () => {
   return open ? <SettingsContent historyImport={historyImport} /> : null
 }
 
-const sections: { value: SettingsSection; label: TranslationKey; icon: ReactNode }[] = [
+const sections: { value: SettingsSection; label: TranslationKey | 'Models'; icon: ReactNode }[] = [
   {
     value: 'general',
     label: 'settingDialogAsideGeneralOptionLabel',
     icon: <IconSettingsOutline16 />,
   },
   { value: 'data', label: 'settingDialogAsideDataOptionLabel', icon: <IconDataOutline16 /> },
+  { value: 'models', label: 'Models', icon: <IconSettingsOutline16 /> },
 ]
 
 const SettingsContent = ({
@@ -101,12 +103,12 @@ const SettingsContent = ({
               onClick={() => setSection(item.value)}
             >
               {item.icon}
-              {t(item.label)}
+              {item.label === 'Models' ? 'Models' : t(item.label)}
             </button>
           ))}
         </div>
         <div role="tabpanel" className={styles.content}>
-          {section === 'general' ? (
+          {section === 'models' ? <ProviderSettings /> : section === 'general' ? (
             <>
               <ThemeSetting />
               <LocaleSetting />
@@ -325,7 +327,7 @@ const CompactionSetting = () => {
           value={compaction}
           options={[
             { value: 'none', label: t('settingsCompactionNone') },
-            { value: 'harness', label: t('settingsCompactionHarness') },
+            { value: 'harness', label: t('settingsCompactionDeepSeek') },
             { value: 'claude', label: t('settingsCompactionClaude') },
             { value: 'librechat', label: t('settingsCompactionLibrechat') },
             { value: 'openwebui', label: t('settingsCompactionOpenwebui') },

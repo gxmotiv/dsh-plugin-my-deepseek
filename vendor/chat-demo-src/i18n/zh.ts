@@ -196,7 +196,7 @@ export const zh = {
   uploadNeedsApiKey: '上传附件需要登录账号或填写 API Key',
   settingsCompaction: '上下文压缩',
   settingsCompactionNone: '不压缩（原始行为）',
-  settingsCompactionHarness: 'DeepSeek Harness（默认）',
+  settingsCompactionDeepSeek: 'DeepSeek（默认）',
   settingsCompactionClaude: 'Claude 自动压缩',
   settingsCompactionLibrechat: 'LibreChat',
   settingsCompactionOpenwebui: 'Open WebUI',
