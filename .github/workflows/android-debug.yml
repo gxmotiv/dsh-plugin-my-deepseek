@@ -1,0 +1,75 @@
+name: Android Debug APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install the Android SDK packages
+        run: |
+          sdkmanager="$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -n 1)"
+          if [ -z "$sdkmanager" ]; then
+            echo "sdkmanager not found under $ANDROID_HOME" >&2
+            exit 1
+          fi
+          yes | "$sdkmanager" --licenses > /dev/null 2>&1 || true
+          "$sdkmanager" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+          echo "platforms:" && ls "$ANDROID_HOME/platforms"
+          echo "build-tools:" && ls "$ANDROID_HOME/build-tools"
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Build every bundle
+        run: pnpm build && pnpm build:mobile && pnpm build:web
+
+      - name: Check the bundles actually load (build constants replaced)
+        run: pnpm run audit:load
+
+      - name: Check the locale keys line up
+        run: pnpm run audit:i18n
+
+      - name: Build the web assets into the Capacitor web root
+        run: pnpm run build:mobile -- --out android/www
+
+      - name: Sync Capacitor
+        working-directory: android
+        run: |
+          npm install --no-audit --no-fund
+          npx cap sync android
+
+      - name: Drop the Capacitor-generated splash bitmap
+        run: find android/android/app/src/main/res -name 'splash.png' -delete
+
+      - name: Build the debug APK
+        working-directory: android/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --console=plain
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deepseek-hybrid-debug-apk
+          path: android/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
