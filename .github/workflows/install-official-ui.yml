@@ -1,6 +1,8 @@
 name: Install DeepSeek Web and Local modes
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
 permissions:
   contents: write
 jobs:
@@ -48,6 +50,10 @@ jobs:
           grep -q 'CookieManager.getInstance().flush' android/android/app/src/main/java/com/wskbuild/mydeepseek/MainActivity.java
           grep -q 'BridgeWebChromeClient' android/android/app/src/main/java/com/wskbuild/mydeepseek/MainActivity.java
           grep -q 'accounts.google.com' android/android/app/src/main/java/com/wskbuild/mydeepseek/MainActivity.java
+          grep -q 'captureDeepSeekHeaders' android/android/app/src/main/java/com/wskbuild/mydeepseek/MainActivity.java
+          grep -q 'setSessionHeaders' android/android/app/src/main/java/com/wskbuild/mydeepseek/auth/DeepSeekUserTokenVault.java
+          test -f android/android/app/src/main/java/com/wskbuild/mydeepseek/WorkspacePlugin.java
+          grep -q 'WorkspacePlugin.class' android/android/app/src/main/java/com/wskbuild/mydeepseek/MainActivity.java
           if grep -Raq 'platform.deepseek.com/auth-api/v0/dsh/auth_init' web/src vendor/chat-demo-src; then
             echo 'DSH OAuth endpoint remains in web assets'; exit 1
           fi
