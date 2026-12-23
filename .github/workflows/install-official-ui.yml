@@ -77,9 +77,8 @@ jobs:
           replace(sd,"{section === 'general' ? (","{section === 'models' ? <ProviderSettings /> : section === 'general' ? (")
           st='vendor/chat-demo-src/components/settings/settingsDialogState.ts'
           replace(st,"export type SettingsSection = 'general' | 'data'","export type SettingsSection = 'general' | 'data' | 'models'")
-          mobile='web/src/entries/mobile.tsx'
-          replace(mobile,"import { ExperienceNotice } from '../components/ExperienceNotice.js'\n","import { ExperienceNotice } from '../components/ExperienceNotice.js'\nimport { GatewayControls } from '../components/GatewayControls.js'\n")
-          replace(mobile,"{__CHAT_MEMORY_ONLY__ ? <ExperienceNotice /> : null}\n    <div style={{ position: 'relative', flex: '1 1 auto', minHeight: 0 }}>","{__CHAT_MEMORY_ONLY__ ? <ExperienceNotice /> : null}\n    <GatewayControls />\n    <div style={{ position: 'relative', flex: '1 1 auto', minHeight: 0 }}>")
+          mobile=Path('web/src/entries/mobile.tsx').read_text()
+          if "import { GatewayControls } from '../components/GatewayControls.js'" not in mobile or '<GatewayControls />' not in mobile: raise SystemExit('GatewayControls is not wired into the mobile entry')
           account=Path('web/src/components/AccountField.tsx'); s=account.read_text()
           s=s.replace("import { ProviderSettings } from './ProviderSettings.js'\n",'').replace("import { isLocalGatewayMode } from '../shared/local-gateway.js'\n",'')
           s=s.replace("return <>{accountRow}<HybridTokenSettings />{isLocalGatewayMode() ? <ProviderSettings /> : null}</>","return <>{accountRow}<HybridTokenSettings /></>"); account.write_text(s)
