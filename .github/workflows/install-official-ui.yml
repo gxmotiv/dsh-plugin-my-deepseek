@@ -1,4 +1,4 @@
-name: Install official UI and local gateway
+name: Install DeepSeek Web and Local modes
 on:
   workflow_dispatch:
 permissions:
@@ -42,6 +42,8 @@ jobs:
           set -euo pipefail
           python3 scripts/install-official-ui-patch.py
           python3 scripts/install-deepseek-web-mode.py
+          test ! -f android/android/app/src/main/java/com/wskbuild/mydeepseek/DeepSeekAccountPlugin.java || { echo 'Obsolete DSH OAuth plugin must remain deleted'; exit 1; }
+          grep -q 'DeepSeekWebProxy' android/android/app/src/main/java/com/wskbuild/mydeepseek/MainActivity.java || { echo 'DeepSeek Web mode is not wired into MainActivity'; exit 1; }
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -A -- . ':!.github/workflows/**'
@@ -65,6 +67,8 @@ jobs:
           grep -Raq 'GatewayControls' "$ASSETS" || { echo 'GatewayControls missing from synced assets'; exit 1; }
           grep -Raq 'Models' "$ASSETS" || { echo 'Models tab missing from synced assets'; exit 1; }
           grep -Raq 'HybridTokenSettings' "$ASSETS" || { echo 'Editable userToken/GitHub Gist controls missing from synced assets'; exit 1; }
+          grep -q 'DeepSeekHybridAuthPlugin.class' android/android/app/src/main/java/com/wskbuild/mydeepseek/MainActivity.java || { echo 'Hybrid userToken/GitHub plugin registration missing'; exit 1; }
+          grep -q 'LocalGatewayPlugin.class' android/android/app/src/main/java/com/wskbuild/mydeepseek/MainActivity.java || { echo 'Local gateway plugin registration missing'; exit 1; }
           if grep -Raiq 'DeepSeek Harness' "$ASSETS"; then echo 'Old app-controlled DeepSeek Harness branding remains'; exit 1; fi
           if grep -Raiq 'platform.deepseek.com/auth-api/v0/dsh/auth_init' "$ASSETS"; then echo 'DSH OAuth endpoint remains in synced assets'; exit 1; fi
           echo 'Verified Models, ProviderSettings, GatewayControls and token/Gist controls; DSH OAuth endpoint and old app-controlled branding are absent.'
