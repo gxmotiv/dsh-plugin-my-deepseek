@@ -21,6 +21,7 @@ import java.util.LinkedHashMap;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -48,6 +49,7 @@ final class DeepSeekWebProxy {
         client = new OkHttpClient.Builder()
                 .cookieJar(new EncryptedDeepSeekCookieJar(context))
                 .followRedirects(false).followSslRedirects(false)
+                .readTimeout(0, TimeUnit.MILLISECONDS)
                 .retryOnConnectionFailure(true).build();
     }
 
