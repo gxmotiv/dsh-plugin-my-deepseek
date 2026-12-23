@@ -77,7 +77,7 @@ public class MainActivity extends BridgeActivity {
                     String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase();
                     if (("http".equals(scheme) || "https".equals(scheme)) &&
                             !webProxy.isProxyUrl(uri.toString())) {
-                        return webProxy.interceptResource(uri.toString(), request.getRequestHeaders());
+                        return webProxy.interceptResource(uri.toString(), request.getMethod(), request.getRequestHeaders());
                     }
                 }
                 return super.shouldInterceptRequest(view, request);
