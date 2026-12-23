@@ -1,6 +1,5 @@
 package com.wskbuild.mydeepseek;
 
-import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -42,7 +41,7 @@ public final class WorkspacePlugin extends Plugin {
         try {
             JSONArray result = new JSONArray();
             walk(root, "", result);
-            JSObject out = new JSObject(); out.put("files", JSArray.from(result)); call.resolve(out);
+            JSObject out = new JSObject(); out.put("files", result); call.resolve(out);
         } catch (Exception e) { call.reject(e.getMessage(), e); }
     }
 
