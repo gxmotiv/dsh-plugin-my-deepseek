@@ -56,7 +56,12 @@ final class DeepSeekWebProxy {
     synchronized String start() throws Exception {
         if (running && server != null && !server.isClosed()) return baseUrl;
         secret = UUID.randomUUID().toString().replace("-", "");
-        server = new ServerSocket(0, 64, InetAddress.getByName("127.0.0.1"));
+        InetAddress loopback = InetAddress.getByName("127.0.0.1");
+        try {
+            server = new ServerSocket(38761, 64, loopback);
+        } catch (java.net.BindException busy) {
+            server = new ServerSocket(0, 64, loopback);
+        }
         baseUrl = "http://127.0.0.1:" + server.getLocalPort() + "/" + secret + "/";
         running = true;
         workers.execute(() -> {
