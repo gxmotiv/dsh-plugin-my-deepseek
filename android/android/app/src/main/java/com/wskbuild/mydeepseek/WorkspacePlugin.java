@@ -28,8 +28,8 @@ public final class WorkspacePlugin extends Plugin {
 
     private File resolve(String raw) throws Exception {
         if (raw == null || raw.trim().isEmpty()) throw new IllegalArgumentException("Workspace path is empty");
-        String path = raw.replace('\\\\', '/');
-        if (path.startsWith("/") || path.contains("\\0")) throw new IllegalArgumentException("Invalid workspace path");
+        String path = raw.replace('\\', '/');
+        if (path.startsWith("/") || path.indexOf(0) >= 0) throw new IllegalArgumentException("Invalid workspace path");
         File file = new File(root, path).getCanonicalFile();
         String base = root.getCanonicalPath() + File.separator;
         if (!file.getPath().equals(root.getCanonicalPath()) && !file.getPath().startsWith(base))
