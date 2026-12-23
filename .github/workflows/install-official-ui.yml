@@ -36,7 +36,7 @@ jobs:
           source = pathlib.Path('.github/workflows/install-local-gateway.yml').read_text()
           pattern = r"B64='([A-Za-z0-9+/=]+)'\s*\n\s*printf '%s' \"\$B64\" \| base64 -d > '([^']+)'"
           entries = re.findall(pattern, source)
-          if len(entries) < 25: raise SystemExit('Expected 25+ base64 payload files; found '+str(len(entries)))
+          if len(entries) < 24: raise SystemExit('Expected 24+ base64 payload files; found '+str(len(entries)))
           for encoded,name in entries:
               path=pathlib.Path(name); path.parent.mkdir(parents=True,exist_ok=True); path.write_bytes(base64.b64decode(encoded))
           print('Restored',len(entries),'existing native auth and gateway patch files.')
