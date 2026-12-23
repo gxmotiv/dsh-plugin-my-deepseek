@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useChatStore } from '../../vendor/chat-demo-src/services/chat/store.js'
+import { useChatStore } from '../../../vendor/chat-demo-src/services/chat/store.js'
 import {
   LOCAL_GATEWAY_ORIGIN, gatewayMode, highTokenLimit, setActiveGatewaySession,
   setGatewayMode, setHighTokenLimit, selectedGatewayModel, setSelectedGatewayModel,
