@@ -152,7 +152,7 @@ public class MainActivity extends BridgeActivity {
         if (!WebViewGate.isSupported()) WebViewGate.showUnsupported(this);
     }
 
-    @Override protected void onDestroy() {
+    @Override public void onDestroy() {
         if (webProxy != null) webProxy.stop();
         super.onDestroy();
     }
