@@ -42,7 +42,7 @@ jobs:
               name = found.group(1); chunks = []; j = i + 1; complete = False
               while j < len(lines):
                   if "printf '%s' \"$B64\" | base64 -d > '" + name + "'" in lines[j]: complete = True; break
-                  first = re.match(r"\\s*B64='([^']*)'\\s*$", lines[j])
+                  first = re.match(r"\s*B64='([^']*)'\s*$", lines[j])
                   more = re.match(r'''\\s*B64=\"\\$B64\"'([^']*)'\\s*$''', lines[j])
                   if first: chunks.append(first.group(1))
                   elif more: chunks.append(more.group(1))
