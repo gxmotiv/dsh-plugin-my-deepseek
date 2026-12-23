@@ -1,6 +1,7 @@
 package com.wskbuild.mydeepseek;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.net.Uri;
 import android.util.Base64;
 import android.webkit.WebResourceResponse;
@@ -57,11 +58,14 @@ final class DeepSeekWebProxy {
         if (running && server != null && !server.isClosed()) return baseUrl;
         secret = UUID.randomUUID().toString().replace("-", "");
         InetAddress loopback = InetAddress.getByName("127.0.0.1");
+        SharedPreferences ports = context.getSharedPreferences("deepseek_web_proxy", Context.MODE_PRIVATE);
+        int savedPort = ports.getInt("port", 0);
         try {
-            server = new ServerSocket(38761, 64, loopback);
+            server = savedPort > 0 ? new ServerSocket(savedPort, 64, loopback) : new ServerSocket(0, 64, loopback);
         } catch (java.net.BindException busy) {
             server = new ServerSocket(0, 64, loopback);
         }
+        ports.edit().putInt("port", server.getLocalPort()).apply();
         baseUrl = "http://127.0.0.1:" + server.getLocalPort() + "/" + secret + "/";
         running = true;
         workers.execute(() -> {
