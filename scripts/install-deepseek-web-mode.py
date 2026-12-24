@@ -13,6 +13,18 @@ vault_target = root / "android/android/app/src/main/java/com/wskbuild/mydeepseek
 vault_target.parent.mkdir(parents=True, exist_ok=True)
 shutil.copyfile(vault_source, vault_target)
 
+# Restore Increment 1A native workspace and preview bridge sources after legacy payload decode.
+java_root = root / "android/android/app/src/main/java/com/wskbuild/mydeepseek"
+for name in ["WorkspacePlugin.java", "WorkspaceJavascriptBridge.java", "WorkspacePreviewHandler.java"]:
+    source = root / "scripts/patches" / name
+    target = java_root / name
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source, target)
+asset_root = root / "android/android/app/src/main/assets"
+asset_root.mkdir(parents=True, exist_ok=True)
+shutil.copyfile(root / "scripts/patches/workspace-bridge.js", asset_root / "workspace-bridge.js")
+
+
 for relative in [
     "android/android/app/src/main/java/com/wskbuild/mydeepseek/DeepSeekWebProxy.java",
     "android/android/app/src/main/java/com/wskbuild/mydeepseek/EncryptedDeepSeekCookieJar.java",
