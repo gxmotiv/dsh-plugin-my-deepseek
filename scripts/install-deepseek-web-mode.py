@@ -15,7 +15,7 @@ shutil.copyfile(vault_source, vault_target)
 
 # Restore Increment 1A native workspace and preview bridge sources after legacy payload decode.
 java_root = root / "android/android/app/src/main/java/com/wskbuild/mydeepseek"
-for name in ["WorkspacePlugin.java", "WorkspaceJavascriptBridge.java", "WorkspacePreviewHandler.java"]:
+for name in ["WorkspacePlugin.java", "WorkspaceJavascriptBridge.java", "WorkspacePreviewHandler.java", "WorkspaceDrawer.java"]:
     source = root / "scripts/patches" / name
     target = java_root / name
     target.parent.mkdir(parents=True, exist_ok=True)
