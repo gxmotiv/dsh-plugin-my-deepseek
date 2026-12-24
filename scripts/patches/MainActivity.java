@@ -241,6 +241,7 @@ public class MainActivity extends BridgeActivity {
     private void switchToWeb() {
         webMode = true;
         modeButton.setText("Local mode");
+        if (workspaceButton != null) workspaceButton.setVisibility(View.VISIBLE);
         WebView view = getBridge().getWebView();
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(view, true);
@@ -251,6 +252,7 @@ public class MainActivity extends BridgeActivity {
     private void switchToLocal() {
         webMode = false;
         modeButton.setText("DeepSeek Web");
+        if (workspaceButton != null) workspaceButton.setVisibility(View.GONE);
         WebView view = getBridge().getWebView();
         view.removeJavascriptInterface("WorkspaceNative");
         view.loadUrl(getBridge().getAppUrl());
