@@ -14,6 +14,10 @@ if (packageVersionFile.exists()) {
 // versionCode 与介面上的版本号无关，只用于让系统区分新旧，必须严格递增。
 // 它保存在 android/android/version.properties，每次发版加一。
 def appVersionCode = 1
+def ciVersionCode = System.getenv('CI_VERSION_CODE')
+if (ciVersionCode != null && ciVersionCode.trim().isInteger() && (ciVersionCode.trim() as int) > 0) {
+    appVersionCode = ciVersionCode.trim() as int
+}
 def versionCodeFile = rootProject.file('version.properties')
 if (versionCodeFile.exists()) {
     def versionProperties = new Properties()
@@ -42,9 +46,24 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        stableCi {
+            def keyPath = System.getenv('KEYSTORE_FILE')
+            if (keyPath == null || keyPath.trim().isEmpty()) throw new GradleException("Missing KEYSTORE_FILE; configure the four stable signing GitHub Secrets.")
+            storeFile file(keyPath)
+            storeType 'JKS'
+            storePassword System.getenv('KEYSTORE_PASSWORD') ?: ''
+            keyAlias System.getenv('KEY_ALIAS') ?: ''
+            keyPassword System.getenv('KEY_PASSWORD') ?: ''
+        }
+    }
     buildTypes {
+        debug {
+            signingConfig signingConfigs.stableCi
+        }
         release {
             minifyEnabled false
+            signingConfig signingConfigs.stableCi
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
     }
