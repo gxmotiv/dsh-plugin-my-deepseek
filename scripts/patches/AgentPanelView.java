@@ -133,12 +133,12 @@ public final class AgentPanelView extends ScrollView {
     }
     private void refreshQuota(){
         try{JSONArray configs=requestArray("/v1/providers");JSONObject usageData=request("GET","/v1/usage",null);JSONObject counters=usageData.optJSONObject("providers");
-            StringBuilder b=new StringBuilder("Local free-tier usage (provider dashboards are authoritative):\\n");String[] ids={"openrouter","groq","cohere","modelscope","cloudflare","gemini"};
+            StringBuilder b=new StringBuilder("Local free-tier usage (provider dashboards are authoritative):\n");String[] ids={"openrouter","groq","cohere","modelscope","cloudflare","gemini"};
             for(String id:ids)for(int i=0;i<configs.length();i++){JSONObject p=configs.optJSONObject(i);if(p==null||!id.equals(p.optString("id")))continue;
                 JSONObject used=counters==null?null:counters.optJSONObject(id);int count=used==null?0:used.optInt("requests",0),cap=p.optInt("dailyRequestCap",0);
                 b.append(p.optString("name",id)).append(": ").append(count).append(" used");
                 if(cap>0)b.append(" · ").append(Math.max(0,cap-count)).append(" local requests remaining");else b.append(" · upstream quota varies");
-                if(!p.optBoolean("hasKey",false))b.append(" · key not set");b.append('\\n');
+                if(!p.optBoolean("hasKey",false))b.append(" · key not set");b.append('\n');
             }postUi(()->quota.setText(b.toString().trim()));
         }catch(Exception e){postUi(()->quota.setText("Free-tier usage unavailable: "+e.getMessage()));}
     }
