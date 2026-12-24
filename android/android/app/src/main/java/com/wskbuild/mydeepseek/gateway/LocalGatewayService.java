@@ -266,7 +266,7 @@ public final class LocalGatewayService extends Service {
                         upstream.close();
                         if (code == 429 && attempt + 1 < maxAttempts) {
                             int backoff = retryAfter(upstream.header("retry-after"));
-                            if (backoff <= 0) backoff = 1 << Math.min(attempt, 5);
+                            backoff = Math.max(backoff, 1 << Math.min(attempt, 5));
                             retrySeconds = Math.max(retrySeconds, backoff);
                             try { Thread.sleep(backoff * 1000L); }
                             catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); throw interrupted; }
