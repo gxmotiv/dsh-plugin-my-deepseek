@@ -1,0 +1,51 @@
+{
+  "format": "anthropic-skill-md",
+  "version": 1,
+  "skills": [
+    {
+      "id": "brainstorming",
+      "name": "Brainstorming",
+      "file": "brainstorming.md"
+    },
+    {
+      "id": "writing-plans",
+      "name": "Writing plans",
+      "file": "writing-plans.md"
+    },
+    {
+      "id": "systematic-debugging",
+      "name": "Systematic debugging",
+      "file": "systematic-debugging.md"
+    },
+    {
+      "id": "tdd",
+      "name": "Test-driven development",
+      "file": "tdd.md"
+    },
+    {
+      "id": "code-review",
+      "name": "Code review",
+      "file": "code-review.md"
+    },
+    {
+      "id": "verification",
+      "name": "Verification",
+      "file": "verification.md"
+    },
+    {
+      "id": "research",
+      "name": "Research",
+      "file": "research.md"
+    },
+    {
+      "id": "grill-me",
+      "name": "Grill me",
+      "file": "grill-me.md"
+    },
+    {
+      "id": "to-spec",
+      "name": "To spec",
+      "file": "to-spec.md"
+    }
+  ]
+}

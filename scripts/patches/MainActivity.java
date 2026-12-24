@@ -26,11 +26,7 @@ import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebChromeClient;
 import com.getcapacitor.BridgeWebViewClient;
 import com.wskbuild.mydeepseek.gateway.LocalGatewayService;
-import com.wskbuild.mydeepseek.auth.DeepSeekUserTokenVault;
 
-import org.json.JSONObject;
-import java.util.Locale;
-import java.util.Map;
 import java.io.InputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
@@ -85,7 +81,6 @@ public class MainActivity extends BridgeActivity {
             @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView webView, WebResourceRequest request) {
                 WebResourceResponse preview = WorkspacePreviewHandler.intercept(getApplicationContext(), request.getUrl());
                 if (preview != null) return preview;
-                captureDeepSeekHeaders(request);
                 return super.shouldInterceptRequest(webView, request);
             }
 
@@ -152,25 +147,6 @@ public class MainActivity extends BridgeActivity {
         } catch (Exception error) {
             android.util.Log.w("WorkspaceBridge", "Could not inject workspace bridge", error);
         }
-    }
-
-    private void captureDeepSeekHeaders(WebResourceRequest request) {
-        if (request == null || request.getUrl() == null) return;
-        Uri uri = request.getUrl();
-        if (!"chat.deepseek.com".equalsIgnoreCase(uri.getHost()) || uri.getPath() == null || !uri.getPath().contains("/api/v0/chat/completion")) return;
-        try {
-            JSONObject captured = new JSONObject();
-            String cookie = CookieManager.getInstance().getCookie(uri.toString());
-            if (cookie != null && !cookie.isEmpty()) captured.put("Cookie", cookie);
-            Map<String, String> headers = request.getRequestHeaders();
-            for (Map.Entry<String, String> entry : headers.entrySet()) {
-                String key = entry.getKey();
-                if (key == null || entry.getValue() == null) continue;
-                String lower = key.toLowerCase(Locale.ROOT);
-                if (lower.equals("authorization") || lower.equals("x-hif-leim") || lower.equals("x-ds-pow-response") || lower.startsWith("x-client-") || lower.equals("x-app-version")) captured.put(key, entry.getValue());
-            }
-            if (captured.length() > 0) new DeepSeekUserTokenVault(getApplicationContext()).setSessionHeaders(captured);
-        } catch (Exception error) { android.util.Log.w("DeepSeekHeaders", "Could not capture completion headers", error); }
     }
 
     private boolean handleNavigation(WebView view, String rawUrl, boolean mainFrame) {

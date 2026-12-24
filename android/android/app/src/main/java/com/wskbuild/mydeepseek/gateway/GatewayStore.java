@@ -35,6 +35,7 @@ public final class GatewayStore {
         prefs = context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         synchronized (this) {
             if (!prefs.contains(PROVIDERS)) seed();
+            enforceAgentProviderPolicy();
             ensureUsage();
         }
     }
@@ -44,7 +45,7 @@ public final class GatewayStore {
         preset(a,"groq","Groq","https://api.groq.com/openai/v1","openai/gpt-oss-120b",100,10,10,true,"Free-plan base cap; provider headers are authoritative.");
         preset(a,"mistral","Mistral","https://api.mistral.ai/v1","mistral-large-latest",0,0,20,false,"Disabled: Mistral Free mode excludes API usage.");
         preset(a,"cerebras","Cerebras","https://api.cerebras.ai/v1","gpt-oss-120b",0,0,30,false,"Disabled: trial eligibility requires account verification.");
-        preset(a,"gemini","Google Gemini","https://generativelanguage.googleapis.com/v1beta/openai","gemini-helium",20,5,40,true,"Project-specific free quota; verify model availability with GET /models.");
+        preset(a,"gemini","Google Gemini","https://generativelanguage.googleapis.com/v1beta/openai","gemini-2.5-flash",20,5,40,true,"Project-specific free quota; verify model availability with GET /models.");
         preset(a,"nvidia-nim","NVIDIA NIM","https://integrate.api.nvidia.com/v1","meta/llama-3.3-70b-instruct",0,0,50,false,"Disabled legacy model preset; verify current endpoint access.");
         preset(a,"cloudflare","Cloudflare Workers AI","https://api.cloudflare.com/client/v4/accounts/ACCOUNT_ID/ai/v1","@cf/meta/llama-3.3-70b-instruct-fp8-fast",0,0,60,true,"Replace ACCOUNT_ID; 10,000 Neurons/day is compute, not request count.");
         preset(a,"openrouter","OpenRouter","https://openrouter.ai/api/v1","deepseek/deepseek-r1:free",50,20,70,true,"Free variants: limits depend on account credit history and model.");
@@ -63,6 +64,9 @@ public final class GatewayStore {
             .put("enabled",enabled).put("maxTokens",4096).put("freeTierEligible",enabled).put("freeNote",note)); }
         catch (JSONException ignored) { }
     }
+
+    private static boolean agentProviderAllowed(String id){return "openrouter".equals(id)||"groq".equals(id)||"cohere".equals(id)||"modelscope".equals(id)||"cloudflare".equals(id)||"gemini".equals(id);}
+    private void enforceAgentProviderPolicy(){JSONArray old=providers(),out=new JSONArray();for(int i=0;i<old.length();i++){JSONObject p=old.optJSONObject(i);if(p==null)continue;try{JSONObject c=new JSONObject(p.toString());String id=c.optString("id","");c.put("agentAllowed",agentProviderAllowed(id));if(agentProviderAllowed(id)){c.put("freeTierEligible",true);int priority="openrouter".equals(id)?10:"groq".equals(id)?20:"gemini".equals(id)?30:"cloudflare".equals(id)?40:"cohere".equals(id)?50:60;c.put("priority",priority);}else c.put("freeTierEligible",false);out.put(c);}catch(Exception ignored){}}prefs.edit().putString(PROVIDERS,out.toString()).apply();}
 
     private JSONArray providers() {
         try { return new JSONArray(prefs.getString(PROVIDERS,"[]")); }
@@ -93,7 +97,7 @@ public final class GatewayStore {
         for(int i=0;i<src.length();i++) {
             JSONObject p=src.optJSONObject(i);
             if(p==null) continue;
-            try { JSONObject copy=new JSONObject(p.toString()); copy.put("hasKey",!keyFor(p).isEmpty()); out.put(copy); }
+            try { JSONObject copy=new JSONObject(p.toString()); copy.put("hasKey",!keyFor(p).isEmpty()); copy.put("agentAllowed",agentProviderAllowed(p.optString("id",""))); out.put(copy); }
             catch(Exception ignored) { }
         }
         return out;

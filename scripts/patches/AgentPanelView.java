@@ -39,7 +39,8 @@ public final class AgentPanelView extends ScrollView {
     private final Spinner provider,mode;
     private final Map<String,CheckBox> skills=new LinkedHashMap<>();
     private final Button run,stop;
-    private final TextView status,steps,usage,output;
+    private final TextView status,steps,usage,quota,output;
+    private long lastQuotaAt=0;
     private String lastApproval="";
     private final Runnable poller=new Runnable(){@Override public void run(){poll();handler.postDelayed(this,1400);}};
 
@@ -49,14 +50,23 @@ public final class AgentPanelView extends ScrollView {
         TextView heading=label("Agent Runtime",18);heading.setTextColor(Color.WHITE);root.addView(heading);
         status=label("Gateway status: checking…",12);root.addView(status);
         LinearLayout selectors=row();provider=new Spinner(activity);mode=new Spinner(activity);
-        provider.setAdapter(new ArrayAdapter<>(activity,android.R.layout.simple_spinner_dropdown_item,new String[]{"Auto · DeepSeek Web → free APIs","DeepSeek Web · fallback to free APIs","Free APIs only"}));
+        provider.setAdapter(new ArrayAdapter<>(activity,android.R.layout.simple_spinner_dropdown_item,new String[]{"Auto · official free APIs","OpenRouter","Groq","Cohere","ModelScope","Cloudflare Workers AI","Gemini"}));
         mode.setAdapter(new ArrayAdapter<>(activity,android.R.layout.simple_spinner_dropdown_item,new String[]{"Chat","Expert · max 3 tool steps","Master · max 8 steps"}));
         selectors.addView(provider,new LinearLayout.LayoutParams(0,-2,1));selectors.addView(mode,new LinearLayout.LayoutParams(0,-2,1));root.addView(selectors);
+        root.addView(label("Auto priority: OpenRouter → Groq → Gemini → Cloudflare → Cohere → ModelScope. DeepSeek Web remains manual-only.",11));
         prompt=new EditText(activity);prompt.setTextColor(Color.WHITE);prompt.setHintTextColor(0xffaaaaaa);prompt.setHint("Describe the task for the agent…");prompt.setGravity(48);prompt.setMinLines(3);prompt.setMaxLines(6);root.addView(prompt,new LinearLayout.LayoutParams(-1,-2));
         TextView skillTitle=label("Skill packs",13);root.addView(skillTitle);
         LinearLayout skillGrid=new LinearLayout(activity);skillGrid.setOrientation(LinearLayout.VERTICAL);
-        addSkill(skillGrid,"website-builder","Website builder");
+        addSkill(skillGrid,"brainstorming","Brainstorming");
+        addSkill(skillGrid,"writing-plans","Writing plans");
+        addSkill(skillGrid,"systematic-debugging","Systematic debugging");
+        addSkill(skillGrid,"tdd","Test-driven development");
         addSkill(skillGrid,"code-review","Code review");
+        addSkill(skillGrid,"verification","Verification");
+        addSkill(skillGrid,"research","Research");
+        addSkill(skillGrid,"grill-me","Grill me");
+        addSkill(skillGrid,"to-spec","To spec");
+        addSkill(skillGrid,"website-builder","Website builder");
         addSkill(skillGrid,"android-debug","Android debug");
         addSkill(skillGrid,"web-research","Web research");
         addSkill(skillGrid,"prompt-engineer","Prompt engineer");
@@ -64,7 +74,7 @@ public final class AgentPanelView extends ScrollView {
         root.addView(skillGrid);
         LinearLayout actions=row();run=button("Start");stop=button("Stop");
         actions.addView(run,new LinearLayout.LayoutParams(0,-2,1));actions.addView(stop,new LinearLayout.LayoutParams(0,-2,1));root.addView(actions);
-        steps=label("Steps: 0 · Tools: 0",13);usage=label("Tokens: 0 / 0",13);root.addView(steps);root.addView(usage);
+        steps=label("Steps: 0 · Tool actions: 0",13);usage=label("Tokens: 0 / 0",13);quota=label("Free-tier usage: loading…",11);root.addView(steps);root.addView(usage);root.addView(quota);
         output=label("Agent output will appear here.",12);output.setTextColor(0xffe8edf4);output.setBackgroundColor(0xff090b0e);output.setPadding(9,9,9,9);root.addView(output);
         run.setOnClickListener(v->startAgent());stop.setOnClickListener(v->post("/v1/agent/stop",new JSONObject(),false));
         stop.setEnabled(false);
@@ -77,13 +87,13 @@ public final class AgentPanelView extends ScrollView {
         JSONArray chosen=new JSONArray();for(Map.Entry<String,CheckBox> e:skills.entrySet())if(e.getValue().isChecked())chosen.put(e.getKey());
         int p=provider.getSelectedItemPosition();int m=mode.getSelectedItemPosition();
         JSONObject body=new JSONObject();
-        try{body.put("prompt",task).put("provider",p==0?"auto":(p==1?"deepseek-web":"free"))
-                .put("mode",m==0?"chat":(m==1?"expert":"master")).put("skills",chosen);}catch(Exception ignored){}
+        String[] ids={"auto","openrouter","groq","cohere","modelscope","cloudflare","gemini"};
+        try{body.put("prompt",task).put("provider",ids[Math.max(0,Math.min(ids.length-1,p))]).put("mode",m==0?"chat":(m==1?"expert":"master")).put("skills",chosen);}catch(Exception ignored){}
         run.setEnabled(false);status.setText("Starting…");post("/v1/agent/start",body,true);
     }
     private void poll() {
         if(!polling.compareAndSet(false,true))return;
-        io.execute(()->{try{JSONObject s=request("GET","/v1/agent/status",null);postUi(()->render(s));}catch(Exception e){postUi(()->status.setText("Gateway unavailable: "+e.getMessage()));}finally{polling.set(false);}});
+        io.execute(()->{try{JSONObject s=request("GET","/v1/agent/status",null);postUi(()->render(s));if(System.currentTimeMillis()-lastQuotaAt>15000){lastQuotaAt=System.currentTimeMillis();refreshQuota();}}catch(Exception e){postUi(()->status.setText("Gateway unavailable: "+e.getMessage()));}finally{polling.set(false);}});
     }
     private void render(JSONObject s) {
         boolean running=s.optBoolean("running");
@@ -92,8 +102,6 @@ public final class AgentPanelView extends ScrollView {
         usage.setText("Tokens: "+s.optInt("tokenUsage",0)+" / "+s.optInt("tokenCap",0)+" · Provider: "+s.optString("provider","auto"));
         String text=s.optString("output","");if(!text.isEmpty())output.setText(text);
         run.setEnabled(!running);stop.setEnabled(running);
-        JSONObject web=s.optJSONObject("deepSeekWeb");
-        if(!running&&web!=null&&"failed".equals(web.optString("state")))status.setText(web.optString("message","Re-open DeepSeek Web to refresh headers"));
         JSONObject pending=s.optJSONObject("pendingApproval");
         if(pending!=null)showApproval(pending);
     }
@@ -114,16 +122,25 @@ public final class AgentPanelView extends ScrollView {
         io.execute(()->{try{JSONObject value=request("POST",path,body);if(renderResponse)postUi(()->render(value));}
             catch(Exception e){postUi(()->{status.setText("Agent request failed: "+e.getMessage());run.setEnabled(true);});}});
     }
-    private JSONObject request(String method,String path,JSONObject body)throws Exception {
-        HttpURLConnection c=(HttpURLConnection)new URL("http://127.0.0.1:8787"+path).openConnection();
-        c.setRequestMethod(method);c.setConnectTimeout(4000);c.setReadTimeout(6000);
+    private JSONObject request(String method,String path,JSONObject body)throws Exception{return new JSONObject(requestText(method,path,body));}
+    private JSONArray requestArray(String path)throws Exception{return new JSONArray(requestText("GET",path,null));}
+    private String requestText(String method,String path,JSONObject body)throws Exception{
+        HttpURLConnection c=(HttpURLConnection)new URL("http://127.0.0.1:8787"+path).openConnection();c.setRequestMethod(method);c.setConnectTimeout(4000);c.setReadTimeout(8000);
         if(body!=null){c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");byte[] b=body.toString().getBytes(StandardCharsets.UTF_8);try(OutputStream out=c.getOutputStream()){out.write(b);}}
-        int code=c.getResponseCode();InputStream in=code>=400?c.getErrorStream():c.getInputStream();
-        if(in==null)throw new IllegalStateException("HTTP "+code);
-        ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buf=new byte[4096];int n;while((n=in.read(buf))>0)out.write(buf,0,n);
-        c.disconnect();JSONObject result=new JSONObject(new String(out.toByteArray(),StandardCharsets.UTF_8));
-        if(code>=400)throw new IllegalStateException(result.optString("error","HTTP "+code));
-        return result;
+        int code=c.getResponseCode();InputStream in=code>=400?c.getErrorStream():c.getInputStream();if(in==null)throw new IllegalStateException("HTTP "+code);
+        ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buf=new byte[4096];int n;while((n=in.read(buf))>0){if(out.size()+n>512000)break;out.write(buf,0,n);}
+        c.disconnect();String text=new String(out.toByteArray(),StandardCharsets.UTF_8);if(code>=400)throw new IllegalStateException(text);return text;
+    }
+    private void refreshQuota(){
+        try{JSONArray configs=requestArray("/v1/providers");JSONObject usageData=request("GET","/v1/usage",null);JSONObject counters=usageData.optJSONObject("providers");
+            StringBuilder b=new StringBuilder("Local free-tier usage (provider dashboards are authoritative):\\n");String[] ids={"openrouter","groq","cohere","modelscope","cloudflare","gemini"};
+            for(String id:ids)for(int i=0;i<configs.length();i++){JSONObject p=configs.optJSONObject(i);if(p==null||!id.equals(p.optString("id")))continue;
+                JSONObject used=counters==null?null:counters.optJSONObject(id);int count=used==null?0:used.optInt("requests",0),cap=p.optInt("dailyRequestCap",0);
+                b.append(p.optString("name",id)).append(": ").append(count).append(" used");
+                if(cap>0)b.append(" · ").append(Math.max(0,cap-count)).append(" local requests remaining");else b.append(" · upstream quota varies");
+                if(!p.optBoolean("hasKey",false))b.append(" · key not set");b.append('\\n');
+            }postUi(()->quota.setText(b.toString().trim()));
+        }catch(Exception e){postUi(()->quota.setText("Free-tier usage unavailable: "+e.getMessage()));}
     }
     private void postUi(Runnable r){handler.post(r);}
     private LinearLayout row(){LinearLayout l=new LinearLayout(activity);l.setOrientation(LinearLayout.HORIZONTAL);l.setGravity(16);return l;}

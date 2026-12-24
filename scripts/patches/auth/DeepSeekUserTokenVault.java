@@ -22,12 +22,11 @@ public final class DeepSeekUserTokenVault implements DeepSeekUserTokenProvider {
     private static final String GITHUB = "github_access_token";
     private static final String GIST_ID = "github_gist_id";
     private static final String UPDATED = "deepseek_token_updated_at";
-    private static final String SESSION_HEADERS = "deepseek_session_headers";
-    private static final String SESSION_HEADERS_UPDATED = "deepseek_session_headers_updated_at";
     private final SharedPreferences prefs;
 
     public DeepSeekUserTokenVault(Context context) {
         prefs = context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        prefs.edit().remove("deepseek_session_headers").remove("deepseek_session_headers_updated_at").apply();
     }
 
     @Override public synchronized String getDeepSeekUserToken() {
@@ -37,29 +36,6 @@ public final class DeepSeekUserTokenVault implements DeepSeekUserTokenProvider {
     public synchronized String getGitHubAccessToken() { return read(GITHUB); }
     public synchronized String getGistId() { return read(GIST_ID); }
     public synchronized String getUpdatedAt() { return prefs.getString(UPDATED, null); }
-
-    public synchronized void setSessionHeaders(JSONObject headers) throws Exception {
-        if (headers == null || headers.length() == 0) return;
-        String encrypted = encrypt(headers.toString());
-        if (!prefs.edit().putString(SESSION_HEADERS, encrypted)
-                .putString(SESSION_HEADERS_UPDATED, java.time.Instant.now().toString()).commit())
-            throw new IllegalStateException("Could not persist DeepSeek session headers");
-    }
-
-    public synchronized JSONObject getSessionHeaders() {
-        String value = read(SESSION_HEADERS);
-        if (value == null) return new JSONObject();
-        try { return new JSONObject(value); } catch (Exception e) { return new JSONObject(); }
-    }
-
-    public synchronized String getSessionHeadersUpdatedAt() { return prefs.getString(SESSION_HEADERS_UPDATED, null); }
-
-    public synchronized boolean hasFreshSessionHeaders(long maxAgeMillis) {
-        String updated = getSessionHeadersUpdatedAt();
-        if (updated == null) return false;
-        try { return System.currentTimeMillis() - java.time.Instant.parse(updated).toEpochMilli() <= maxAgeMillis && getSessionHeaders().length() > 0; }
-        catch (Exception e) { return false; }
-    }
 
     public synchronized void setDeepSeekUserToken(String token) throws Exception {
         final String normalized;

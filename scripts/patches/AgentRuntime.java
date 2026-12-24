@@ -25,7 +25,6 @@ public final class AgentRuntime {
     private static final MediaType JSON=MediaType.parse("application/json; charset=utf-8");
     private final Context context;
     private final GatewayStore store;
-    private final DeepSeekWebClient web;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final OkHttpClient http=new OkHttpClient.Builder().connectTimeout(20,TimeUnit.SECONDS).readTimeout(70,TimeUnit.SECONDS).build();
     private final AtomicBoolean stopped=new AtomicBoolean(false);
@@ -36,11 +35,9 @@ public final class AgentRuntime {
     private String pendingApprovalId="";
     private boolean approvalGranted;
     private Future<?> future;
-    private String webSessionId;
-    private String webParentId;
 
     public AgentRuntime(Context context,GatewayStore store) {
-        this.context=context.getApplicationContext();this.store=store;this.web=new DeepSeekWebClient(this.context);setBaseState();
+        this.context=context.getApplicationContext();this.store=store;setBaseState();
     }
     private void setBaseState() {
         state=new JSONObject();
@@ -54,7 +51,8 @@ public final class AgentRuntime {
             String mode=request.optString("mode","chat").toLowerCase(Locale.ROOT);
             if(!mode.equals("chat")&&!mode.equals("expert")&&!mode.equals("master"))return error("Mode must be Chat, Expert, or Master");
             String provider=request.optString("provider","auto").toLowerCase(Locale.ROOT);
-            stopped.set(false);pendingApprovalId="";approvalLatch=null;webSessionId=null;webParentId=null;
+            if(!"auto".equals(provider)&&!isAgentProvider(provider))return error("Agent provider must be Auto or one of the six official free APIs. DeepSeek Web is manual-only.");
+            stopped.set(false);pendingApprovalId="";approvalLatch=null;
             state=new JSONObject();
             try {
                 int cap=mode.equals("chat")?2048:(mode.equals("expert")?4096:8192);
@@ -68,10 +66,10 @@ public final class AgentRuntime {
         }
     }
     public JSONObject status() {
-        synchronized(lock){JSONObject out=snapshot();try{out.put("deepSeekWeb",web.status());}catch(Exception ignored){}return out;}
+        synchronized(lock){return snapshot();}
     }
     public JSONObject stop() {
-        stopped.set(true);web.cancelCurrent();Call c=currentCall.getAndSet(null);if(c!=null)c.cancel();
+        stopped.set(true);Call c=currentCall.getAndSet(null);if(c!=null)c.cancel();
         synchronized(lock){if(approvalLatch!=null)approvalLatch.countDown();update("stopped","Stopped by user");return snapshot();}
     }
     public JSONObject approve(JSONObject request) {
@@ -82,10 +80,13 @@ public final class AgentRuntime {
     private void run(String prompt,String mode,String provider,JSONArray skills) {
         try {
             String system=systemPrompt(mode,loadSkills(skills));
+            java.util.Set<String> skillTools=skillAllowedTools(skills);
+            int skillCap=skillMaxSteps(skills);
             String transcript="[SYSTEM]\n"+system+"\n\n[USER]\n"+prompt;
             if("chat".equals(mode)){String answer=callModel(transcript,provider,2048);incrementStep();append("\n"+answer);finish("completed","Chat complete");return;}
-            int maxTools="expert".equals(mode)?3:6, maxSteps="expert".equals(mode)?3:8, tools=0;
-            while(!stopped.get()&&tools<maxTools) {
+            int maxTools="expert".equals(mode)?3:8, maxSteps=Math.min("expert".equals(mode)?3:8,skillCap), tools=0;
+            synchronized(lock){try{state.put("maxSteps",maxSteps);}catch(Exception ignored){}}
+            while(!stopped.get()&&tools<maxTools&&stepCount()<maxSteps) {
                 if("master".equals(mode)&&stepCount()>=maxSteps-1)break;
                 update("thinking","Model is planning the next action");
                 String answer=callModel(transcript,provider,Math.max(256,tokenCap()-tokenUsage()));
@@ -93,13 +94,13 @@ public final class AgentRuntime {
                 String visible=stripTool(answer);if(!visible.trim().isEmpty())append("\n"+visible);
                 JSONObject call=parseTool(answer);if(call==null)break;
                 String tool=call.optString("tool","");
-                if(!AgentTools.allowed(tool)){append("\nBlocked unsupported tool: "+tool);break;}
+                if(!AgentTools.allowed(tool)||!skillTools.contains(tool)){append("\nBlocked tool by the active allow-list or skill policy: "+tool);break;}
                 JSONObject args=call.optJSONObject("args");if(args==null)args=new JSONObject();
                 if(AgentTools.needsApproval(mode,tool)&&!requestApproval(tool,args)){append("\nApproval rejected or timed out; stopped before "+tool+".");break;}
                 if(stopped.get())break;
                 update("executing","Executing "+tool);
                 String result=AgentTools.execute(context,tool,args);
-                tools++;incrementToolStep();if("master".equals(mode))incrementStep();
+                tools++;incrementToolStep();
                 transcript+="\n\n[ASSISTANT TOOL CALL]\n"+call+"\n[TOOL OUTPUT]\n"+clip(result,9000);
                 append("\n["+tool+"] "+clip(result,1200));
             }
@@ -119,7 +120,7 @@ public final class AgentRuntime {
          .append("Use relative workspace paths only. Mode: ").append(mode).append(". ");
         if("chat".equals(mode))b.append("Chat mode: do not call tools; answer directly.");
         if("expert".equals(mode))b.append("Complete the task using at most 3 tool actions.");
-        if("master".equals(mode))b.append("Use planner, executor and verifier phases. At most 6 tool actions and 8 total steps. Request approval for every tool action.");
+        if("master".equals(mode))b.append("Use planner, executor and verifier phases. At most 8 tool actions and 8 total steps. Request approval for every tool action.");
         if(!skills.isEmpty())b.append("\nEnabled skill packs:\n").append(skills);
         return b.toString();
     }
@@ -133,59 +134,76 @@ public final class AgentRuntime {
             }catch(Exception ignored){}
         }return b.toString();
     }
-    private String callModel(String prompt,String provider,int remaining)throws Exception {
+    private java.util.Set<String> skillAllowedTools(JSONArray selected) {
+        java.util.Set<String> result=new java.util.HashSet<>();
+        String[] all={"workspace_read","workspace_write","workspace_list","web_fetch","open_url","clipboard_read","clipboard_write","preview_refresh"};
+        if(selected==null||selected.length()==0){java.util.Collections.addAll(result,all);return result;}
+        for(int i=0;i<selected.length();i++){
+            String id=selected.optString(i,"");if(!id.matches("[a-z0-9-]{2,40}"))continue;
+            try(java.io.InputStream in=context.getAssets().open("skills/"+id+".md");java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){
+                byte[] buf=new byte[2048];int n;while((n=in.read(buf))>0)out.write(buf,0,n);
+                String front=new String(out.toByteArray(),StandardCharsets.UTF_8);
+                java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?m)^allowedTools:\\s*\\[([^]]*)\\]").matcher(front);
+                if(m.find())for(String tool:m.group(1).split(",")){String t=tool.trim();if(AgentTools.allowed(t))result.add(t);}
+            }catch(Exception ignored){}
+        }return result;
+    }
+    private int skillMaxSteps(JSONArray selected) {
+        int cap=8;if(selected==null)return cap;
+        for(int i=0;i<selected.length();i++){
+            String id=selected.optString(i,"");if(!id.matches("[a-z0-9-]{2,40}"))continue;
+            try(java.io.InputStream in=context.getAssets().open("skills/"+id+".md");java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){
+                byte[] buf=new byte[1024];int n;while((n=in.read(buf))>0)out.write(buf,0,n);
+                String front=new String(out.toByteArray(),StandardCharsets.UTF_8);
+                java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?m)^maxSteps:\\s*(\\d+)").matcher(front);
+                if(m.find())cap=Math.min(cap,Math.max(1,Math.min(8,Integer.parseInt(m.group(1)))));
+            }catch(Exception ignored){}
+        }return cap;
+    }
+    private static final String[] AGENT_PROVIDERS={"openrouter","groq","cohere","modelscope","cloudflare","gemini"};
+    private boolean isAgentProvider(String id){for(String p:AGENT_PROVIDERS)if(p.equals(id))return true;return false;}
+    private boolean officialEndpoint(JSONObject p)throws Exception{
+        java.net.URL u=new java.net.URL(p.optString("baseUrl",""));String host=u.getHost().toLowerCase(Locale.ROOT),id=p.optString("id","");
+        String expected="openrouter".equals(id)?"api.openrouter.ai":"groq".equals(id)?"api.groq.com":"cohere".equals(id)?"api.cohere.com":"modelscope".equals(id)?"api-inference.modelscope.ai":"cloudflare".equals(id)?"api.cloudflare.com":"gemini".equals(id)?"generativelanguage.googleapis.com":"";
+        return "https".equalsIgnoreCase(u.getProtocol())&&!expected.isEmpty()&&expected.equals(host);
+    }
+    private String callModel(String prompt,String provider,int ignoredRemaining)throws Exception {
         if(stopped.get())throw new InterruptedException("Stopped");
-        String token=new com.wskbuild.mydeepseek.auth.DeepSeekUserTokenVault(context).getDeepSeekUserToken();
-        if(!"free".equals(provider)&&!"none".equals(provider)&&("auto".equals(provider)||"deepseek-web".equals(provider))) {
-            if(web.ensureSelfTest()&&token!=null&&!token.isEmpty())try {
-                if(webSessionId==null)webSessionId=web.createSession(token);
-                String result=web.complete(token,webSessionId,webParentId,prompt,null);
-                String parent=web.getLastResponseMessageId();if(parent!=null&&!parent.isEmpty())webParentId=parent;
-                noteUsage("deepseek-web","DeepSeek Web",prompt,result);return limit(result,remaining,prompt);
-            }catch(Exception e){web.markUnavailable("DeepSeek Web request failed: "+clip(e.getMessage(),260));}
-            if("deepseek-web".equals(provider))append("\nDeepSeek Web unavailable; falling back to configured free APIs. Re-open DeepSeek Web to refresh headers.");
-        }
-        JSONArray candidates=store.candidates("auto");String last="No enabled free API provider has a saved key.";
-        for(int i=0;i<candidates.length();i++) {
+        int remaining=tokenCap()-tokenUsage(),promptTokens=Math.max(1,(prompt.length()+3)/4);
+        if(remaining-promptTokens<32)throw new IllegalStateException("Agent token cap reached. Start a new run or reduce the prompt.");
+        JSONArray candidates=new JSONArray();
+        if("auto".equals(provider)){JSONArray all=store.candidates("auto");for(int i=0;i<all.length();i++){JSONObject p=all.optJSONObject(i);if(p!=null&&isAgentProvider(p.optString("id"))&&p.optBoolean("freeTierEligible",false)&&officialEndpoint(p))candidates.put(p);}}
+        else{if(!isAgentProvider(provider))throw new IllegalArgumentException("DeepSeek Web is manual-only and cannot be used by agents.");JSONObject p=store.getProvider(provider);if(p==null||p.length()==0||!p.optBoolean("enabled",false)||!p.optBoolean("freeTierEligible",false)||!officialEndpoint(p))throw new IllegalStateException("Selected provider is not enabled at its official free API endpoint: "+provider);candidates.put(p);}
+        if(candidates.length()==0)throw new IllegalStateException("No enabled official free API provider has a saved key. Configure OpenRouter, Groq, Cohere, ModelScope, Cloudflare Workers AI or Gemini in Models.");
+        String last="No eligible provider succeeded.";
+        for(int i=0;i<candidates.length();i++){
             JSONObject p=candidates.optJSONObject(i);if(p==null)continue;String id=p.optString("id","");
-            if(!"auto".equals(provider)&&!"free".equals(provider)&&!"deepseek-web".equals(provider)&&!id.equals(provider))continue;
-            if(!p.optBoolean("freeTierEligible",false))continue;
-            String key=store.keyFor(p);if(key.isEmpty())continue;
-            String model=p.optString("model","");int wait=store.reserveRequest(p);if(wait>0){last=id+" is locally rate limited for "+wait+" seconds.";continue;}
-            JSONObject payload=new JSONObject().put("model",model).put("stream",false).put("max_tokens",Math.max(128,Math.min(4096,remaining)))
-                    .put("messages",new JSONArray().put(new JSONObject().put("role","user").put("content",prompt)));
-            Request req=new Request.Builder().url(trimSlash(p.getString("baseUrl"))+"/chat/completions").header("Authorization","Bearer "+key)
-                    .header("Content-Type","application/json").post(RequestBody.create(payload.toString(),JSON)).build();
-            try {
-                Call call=http.newCall(req);currentCall.set(call);
-                try(Response response=call.execute()) {
-                    String raw=response.body()==null?"":response.body().string();
-                    if(!response.isSuccessful()){last=id+" HTTP "+response.code()+": "+clip(raw,300);continue;}
-                    JSONObject data=new JSONObject(raw);JSONArray choices=data.optJSONArray("choices");JSONObject choice=choices==null?null:choices.optJSONObject(0);
-                    JSONObject message=choice==null?null:choice.optJSONObject("message");String answer=message==null?"":message.optString("content","");
-                    JSONObject usage=data.optJSONObject("usage");int pt=usage==null?Math.max(1,prompt.length()/4):usage.optInt("prompt_tokens",Math.max(1,prompt.length()/4));
-                    int ct=usage==null?Math.max(1,answer.length()/4):usage.optInt("completion_tokens",Math.max(1,answer.length()/4));
-                    store.recordTokens(id,model,pt,ct,pt+ct);store.recordLastProvider(id,p.optString("name",id));updateProvider(id);
-                    return limit(answer,remaining,prompt);
-                }
-            }catch(Exception e){if(stopped.get())throw new InterruptedException("Stopped");last=id+" failed: "+clip(e.getMessage(),250);}
-            finally{currentCall.set(null);}
+            if(!isAgentProvider(id)||!officialEndpoint(p))continue;
+            String key=store.keyFor(p);if(key.isEmpty()){last=id+" has no saved API key.";if(!"auto".equals(provider))throw new IllegalStateException(last);continue;}
+            int localWait=store.reserveRequest(p);if(localWait>0){store.recordLocalRetry(id,localWait);last=id+" local quota reset in "+localWait+" seconds.";if(!"auto".equals(provider))throw new IllegalStateException(last);continue;}
+            String model=p.optString("model","");int outputCap=Math.max(32,Math.min(4096,Math.min(remaining-promptTokens,p.optInt("maxTokens",4096))));
+            JSONObject payload=new JSONObject().put("model",model).put("stream",false).put("max_tokens",outputCap).put("messages",new JSONArray().put(new JSONObject().put("role","user").put("content",prompt)));
+            for(int retry=0;retry<3;retry++){
+                if(stopped.get())throw new InterruptedException("Stopped");
+                Request req=new Request.Builder().url(trimSlash(p.getString("baseUrl"))+"/chat/completions").header("Authorization","Bearer "+key).header("Content-Type","application/json").post(RequestBody.create(payload.toString(),JSON)).build();
+                try{Call call=http.newCall(req);currentCall.set(call);try(Response response=call.execute()){
+                    store.recordRateHeaders(id,model,response);String raw=response.body()==null?"":response.body().string();
+                    if(response.code()==429){int delay=retryAfterSeconds(response.header("retry-after"));if(delay<=0)delay=1<<retry;store.recordLocalRetry(id,delay);last=id+" HTTP 429; retrying after "+delay+" seconds.";if(retry<2){waitBackoff(delay);continue;}break;}
+                    if(!response.isSuccessful()){last=id+" HTTP "+response.code()+": "+clip(raw,350);break;}
+                    JSONObject data=new JSONObject(raw);JSONArray choices=data.optJSONArray("choices");JSONObject choice=choices==null?null:choices.optJSONObject(0),message=choice==null?null:choice.optJSONObject("message");String answer=message==null?"":message.optString("content","");
+                    if(answer.isEmpty()){last=id+" returned an empty completion.";break;}
+                    JSONObject usage=data.optJSONObject("usage");int usedPrompt=usage==null?promptTokens:usage.optInt("prompt_tokens",promptTokens);int usedCompletion=usage==null?Math.max(1,(answer.length()+3)/4):usage.optInt("completion_tokens",Math.max(1,(answer.length()+3)/4));int used=Math.max(1,usedPrompt+usedCompletion);
+                    if(used>remaining){int chars=Math.max(0,remaining-usedPrompt)*4;answer=answer.substring(0,Math.min(answer.length(),chars))+"\n[Stopped at token budget]";used=remaining;}
+                    synchronized(lock){state.put("tokenUsage",Math.min(tokenCap(),tokenUsage()+used));}
+                    store.recordTokens(id,model,usedPrompt,usedCompletion,usedPrompt+usedCompletion);store.recordLastProvider(id,p.optString("name",id));updateProvider(id);append("\n\n["+p.optString("name",id)+" · "+id+"]");return answer;
+                }}catch(Exception e){if(stopped.get())throw new InterruptedException("Stopped");last=id+" failed: "+clip(e.getMessage(),250);break;}finally{currentCall.set(null);}
+            }
+            if(!"auto".equals(provider))throw new IllegalStateException(last);
         }
         throw new IllegalStateException(last);
     }
-    private String limit(String text,int remaining,String prompt)throws Exception {
-        int promptTokens=Math.max(1,prompt.length()/4);
-        int chars=Math.max(0,remaining-promptTokens)*4;
-        if(text.length()>chars)text=text.substring(0,chars)+"\n[Stopped at token budget]";
-        int used=promptTokens+Math.max(1,text.length()/4);
-        synchronized(lock){state.put("tokenUsage",Math.min(tokenCap(),state.optInt("tokenUsage",0)+used));}
-        return text;
-    }
-    private void noteUsage(String id,String name,String prompt,String result) {
-        int p=Math.max(1,prompt.length()/4),c=Math.max(1,result.length()/4);
-        store.recordTokens(id,"deepseek-chat",p,c,p+c);store.recordLastProvider(id,name);updateProvider(id);
-    }
-    private String trimSlash(String s){while(s.endsWith("/"))s=s.substring(0,s.length()-1);return s;}
+    private int retryAfterSeconds(String value){if(value==null||value.trim().isEmpty())return 0;try{return Math.max(0,Integer.parseInt(value.trim()));}catch(Exception ignored){try{return (int)Math.max(0,java.time.ZonedDateTime.parse(value.trim(),java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME).toEpochSecond()-System.currentTimeMillis()/1000L);}catch(Exception e){return 0;}}}
+    private void waitBackoff(int seconds)throws InterruptedException{long until=System.currentTimeMillis()+Math.max(1,seconds)*1000L;while(!stopped.get()&&System.currentTimeMillis()<until)Thread.sleep(Math.min(250,Math.max(1,until-System.currentTimeMillis())));if(stopped.get())throw new InterruptedException("Stopped");}
     private boolean requestApproval(String tool,JSONObject args)throws Exception {
         String id=UUID.randomUUID().toString();CountDownLatch latch=new CountDownLatch(1);
         synchronized(lock){pendingApprovalId=id;approvalLatch=latch;approvalGranted=false;
