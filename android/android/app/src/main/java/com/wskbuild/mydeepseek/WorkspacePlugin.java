@@ -82,6 +82,19 @@ public final class WorkspacePlugin extends Plugin {
         } catch (Exception e) { call.reject(e.getMessage(), e); }
     }
 
+    @PluginMethod public void renameFile(PluginCall call) {
+        try {
+            File from = resolve(call.getString("from"));
+            File to = resolve(call.getString("to"));
+            if (!from.exists()) throw new IllegalArgumentException("Workspace item not found");
+            if (to.exists()) throw new IllegalArgumentException("Workspace destination already exists");
+            File parent = to.getParentFile();
+            if (parent != null && !parent.exists() && !parent.mkdirs()) throw new IllegalStateException("Cannot create workspace directory");
+            if (!from.renameTo(to)) throw new IllegalStateException("Could not rename workspace item");
+            JSObject out = new JSObject(); out.put("renamed", true); call.resolve(out);
+        } catch (Exception e) { call.reject(e.getMessage(), e); }
+    }
+
     @PluginMethod public void deleteFile(PluginCall call) {
         try {
             File file = resolve(call.getString("path"));
