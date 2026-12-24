@@ -41,16 +41,33 @@ public final class WorkspaceJavascriptBridge {
     @JavascriptInterface public boolean renameFile(String a,String b){try{File f=resolve(a),t=resolve(b),d=t.getParentFile();if(d!=null&&!d.exists()&&!d.mkdirs())return false;return f.exists()&&!t.exists()&&f.renameTo(t);}catch(Exception e){return false;}}
     @JavascriptInterface public void requestTool(String raw){
         try {
-            JSONObject req=new JSONObject(raw); String tool=req.optString("tool","");
-            if(!tool.equals("workspace_write")&&!tool.equals("workspace_read")&&!tool.equals("workspace_list"))return;
-            String path=req.optString("path",""); String content=req.optString("content","");
+            if(raw==null||raw.length()>2100000)return;
+            JSONObject req=new JSONObject(raw);
+            String tool=req.getString("tool");
+            String path="";
+            String content="";
+            if("workspace_list".equals(tool)){
+                if(req.length()!=1)return;
+            }else if("workspace_read".equals(tool)){
+                if(req.length()!=2||!req.has("path"))return;
+                path=req.getString("path");
+                if(path.trim().isEmpty())return;
+            }else if("workspace_write".equals(tool)){
+                if(req.length()!=3||!req.has("path")||!req.has("content"))return;
+                path=req.getString("path");
+                content=req.getString("content");
+                if(path.trim().isEmpty()||content.getBytes(StandardCharsets.UTF_8).length>2097152)return;
+            }else return;
+            final String selectedPath=path;
+            final String selectedContent=content;
+            final String selectedTool=tool;
             activity.runOnUiThread(()->new AlertDialog.Builder(activity).setTitle("Approve Workspace tool")
-                .setMessage(tool+(path.isEmpty()?"":"\n"+path)+(tool.equals("workspace_write")?"\n\nWrite "+content.length()+" characters?":""))
+                .setMessage(selectedTool+(selectedPath.isEmpty()?"":"\n"+selectedPath)+(selectedTool.equals("workspace_write")?"\n\nWrite "+selectedContent.length()+" characters?":""))
                 .setNegativeButton("Reject",(d,w)->sendResult("Rejected by user."))
                 .setPositiveButton("Approve",(d,w)->{try{
                     String result;
-                    if(tool.equals("workspace_write")){if(!writeFile(path,content))throw new Exception("Write failed or file exceeds 2 MB");result="Saved "+path;}
-                    else if(tool.equals("workspace_read")){result=readFile(path);if(result.isEmpty())result="File is empty or unavailable: "+path;}
+                    if(selectedTool.equals("workspace_write")){if(!writeFile(selectedPath,selectedContent))throw new Exception("Write failed or file exceeds 2 MB");result="Saved "+selectedPath;}
+                    else if(selectedTool.equals("workspace_read")){result=readFile(selectedPath);if(result.isEmpty())result="File is empty or unavailable: "+selectedPath;}
                     else result=listFiles();
                     sendResult(result);
                 }catch(Exception e){sendResult("Workspace tool error: "+e.getMessage());}}).show());
