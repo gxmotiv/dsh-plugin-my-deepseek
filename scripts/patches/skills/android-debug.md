@@ -1,0 +1,2 @@
+# Android Debug
+Find the first causal Gradle/javac error. Fix source templates, not generated copies. Preserve package, applicationId, minSdk and signing. Check API compatibility, lifecycle, permissions, foreground services and WebView.

@@ -21,7 +21,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 
 public final class WorkspaceDrawer {
+    private static volatile java.lang.ref.WeakReference<WebView> currentPreview = new java.lang.ref.WeakReference<>(null);
     private WorkspaceDrawer() {}
+    public static void refreshCurrentPreview() {
+        WebView view=currentPreview.get();
+        if(view!=null) view.post(()->view.loadUrl("https://appassets.androidplatform.net/workspace/index.html?run="+System.currentTimeMillis()));
+    }
     public static void show(MainActivity activity) {
         Dialog dialog = new Dialog(activity);
         LinearLayout root = new LinearLayout(activity); root.setOrientation(LinearLayout.VERTICAL);
@@ -32,8 +37,8 @@ public final class WorkspaceDrawer {
         header.addView(title,new LinearLayout.LayoutParams(0,-2,1)); header.addView(close);
         root.addView(header);
         LinearLayout tabs = row(activity);
-        Button workTab=button(activity,"Workspace"), previewTab=button(activity,"Preview");
-        tabs.addView(workTab,new LinearLayout.LayoutParams(0,-2,1));tabs.addView(previewTab,new LinearLayout.LayoutParams(0,-2,1));root.addView(tabs);
+        Button workTab=button(activity,"Workspace"), previewTab=button(activity,"Preview"), agentTab=button(activity,"Agent");
+        tabs.addView(workTab,new LinearLayout.LayoutParams(0,-2,1));tabs.addView(previewTab,new LinearLayout.LayoutParams(0,-2,1));tabs.addView(agentTab,new LinearLayout.LayoutParams(0,-2,1));root.addView(tabs);
         CheckBox contextToggle=new CheckBox(activity);contextToggle.setText("Workspace Context (include file list before sending)");contextToggle.setTextColor(Color.WHITE);contextToggle.setButtonTintList(android.content.res.ColorStateList.valueOf(0xff8ab4f8));contextToggle.setChecked(WorkspaceJavascriptBridge.isContextEnabled());contextToggle.setOnCheckedChangeListener((v,checked)->WorkspaceJavascriptBridge.setContextEnabled(checked));root.addView(contextToggle);
         FrameLayoutCompat content = new FrameLayoutCompat(activity);
         root.addView(content,new LinearLayout.LayoutParams(-1,0,1));
@@ -49,6 +54,7 @@ public final class WorkspaceDrawer {
         LinearLayout prev=new LinearLayout(activity);prev.setOrientation(LinearLayout.VERTICAL);
         Button reload=button(activity,"Run / Reload");prev.addView(reload);
         WebView web=new WebView(activity);web.getSettings().setJavaScriptEnabled(true);web.getSettings().setDomStorageEnabled(true);
+        currentPreview = new java.lang.ref.WeakReference<>(web);
         web.setWebViewClient(new WebViewClient(){@Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView v,android.webkit.WebResourceRequest r){android.webkit.WebResourceResponse x=WorkspacePreviewHandler.intercept(activity,r.getUrl());return x!=null?x:super.shouldInterceptRequest(v,r);}});
         TextView logs=text(activity,"Console ready",11);logs.setTextColor(0xffdddddd);logs.setBackgroundColor(0xff090b0e);logs.setPadding(6,6,6,6);
         web.setWebChromeClient(new WebChromeClient(){@Override public boolean onConsoleMessage(ConsoleMessage m){logs.append("\n["+m.messageLevel()+"] "+m.message()+" @ "+m.lineNumber());return true;}});
@@ -59,7 +65,9 @@ public final class WorkspaceDrawer {
         rename.setOnClickListener(v->{try{String old=(String)path.getTag();if(old==null||old.isEmpty())throw new IllegalArgumentException("Select a file first");File from=resolve(workspace,old),to=resolve(workspace,path.getText().toString());File p=to.getParentFile();if(p!=null)p.mkdirs();if(to.exists()||!from.renameTo(to))throw new IllegalStateException("Rename failed");path.setTag(path.getText().toString());refresh.run();}catch(Exception e){path.setError(e.getMessage());}});
         delete.setOnClickListener(v->{try{File f=resolve(workspace,path.getText().toString());if(!deleteTree(f))throw new IllegalStateException("Delete failed");path.setTag("");path.setText("");editor.setText("");refresh.run();}catch(Exception e){path.setError(e.getMessage());}});
         reload.setOnClickListener(v->{web.loadUrl("https://appassets.androidplatform.net/workspace/index.html?run="+System.currentTimeMillis());logs.setText("Preview reloaded");});
-        workTab.setOnClickListener(v->show(content,work));previewTab.setOnClickListener(v->{show(content,prev);web.loadUrl("https://appassets.androidplatform.net/workspace/index.html?run="+System.currentTimeMillis());});
+        AgentPanelView agent=new AgentPanelView(activity);
+        workTab.setOnClickListener(v->show(content,work));previewTab.setOnClickListener(v->{show(content,prev);refreshCurrentPreview();});
+        agentTab.setOnClickListener(v->show(content,agent));
         refresh.run();show(content,work);
         dialog.setContentView(root);android.view.Window w=dialog.getWindow();if(w!=null){w.setBackgroundDrawableResource(android.R.color.transparent);w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT);}dialog.show();if(dialog.getWindow()!=null)dialog.getWindow().setLayout(-1,-1);
     }

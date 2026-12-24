@@ -47,6 +47,17 @@ jobs:
           set -euxo pipefail
           python3 scripts/install-official-ui-patch.py
           python3 scripts/install-deepseek-web-mode.py
+          test -f android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/DeepSeekHashV1.java
+          test -f android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/DeepSeekStreamParser.java
+          test -f android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/DeepSeekWebClient.java
+          test -f android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/AgentRuntime.java
+          test -f android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/AgentTools.java
+          test -f android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/AgentPanelView.java
+          grep -q 'DeepSeekHashV1.solveHeader' android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/DeepSeekWebClient.java
+          grep -q 'tryDeepSeekWeb' android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/LocalGatewayService.java
+          grep -q '/v1/agent/start' android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/LocalGatewayService.java
+          grep -q 'Re-open DeepSeek Web to refresh headers' android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/DeepSeekWebClient.java
+          for skill in website-builder code-review android-debug web-research prompt-engineer sql-helper; do test -s "android/android/app/src/main/assets/skills/$skill.md"; done
           test ! -f android/android/app/src/main/java/com/wskbuild/mydeepseek/DeepSeekAccountPlugin.java
           test ! -f android/android/app/src/main/java/com/wskbuild/mydeepseek/DeepSeekWebProxy.java
           test ! -f android/android/app/src/main/java/com/wskbuild/mydeepseek/EncryptedDeepSeekCookieJar.java
@@ -121,13 +132,22 @@ jobs:
             'com/wskbuild/mydeepseek/WorkspaceDrawer' \
             'com/wskbuild/mydeepseek/gateway/LocalGatewayService' \
             'com/wskbuild/mydeepseek/gateway/GatewayStore' \
+            'com/wskbuild/mydeepseek/gateway/DeepSeekHashV1' \
+            'com/wskbuild/mydeepseek/gateway/DeepSeekStreamParser' \
+            'com/wskbuild/mydeepseek/gateway/DeepSeekWebClient' \
+            'com/wskbuild/mydeepseek/gateway/AgentRuntime' \
+            'com/wskbuild/mydeepseek/gateway/AgentTools' \
+            'com/wskbuild/mydeepseek/gateway/AgentPanelView' \
             'com/wskbuild/mydeepseek/auth/DeepSeekUserTokenVault'; do
             grep -Fq "$symbol" "$DEX_STRINGS" || { echo "Missing compiled DEX class: $symbol"; exit 1; }
           done
-          for method in setSessionHeaders getSessionHeaders hasFreshSessionHeaders setDeepSeekUserToken requestTool setWorkspaceContextEnabled getWorkspaceContext; do
+          for method in setSessionHeaders getSessionHeaders hasFreshSessionHeaders setDeepSeekUserToken requestTool setWorkspaceContextEnabled getWorkspaceContext solveHeader ensureSelfTest createSession complete needsApproval; do
             grep -Fq "$method" "$DEX_STRINGS" || { echo "Missing compiled vault method: $method"; exit 1; }
           done
           unzip -Z1 "$APK" | grep -Fxq 'assets/workspace-bridge.js' || { echo 'Missing packaged workspace bridge JS'; exit 1; }
+          for skill in website-builder code-review android-debug web-research prompt-engineer sql-helper; do
+            unzip -Z1 "$APK" | grep -Fxq "assets/skills/$skill.md" || { echo "Missing packaged skill asset: $skill"; exit 1; }
+          done
           rm -f "$DEX_STRINGS"
           echo 'Verified compiled provider/gateway/auth/workspace classes, vault methods, web UI bundles and packaged bridge.'
       - name: Upload debug APK

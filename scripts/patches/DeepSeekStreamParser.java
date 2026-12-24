@@ -1,0 +1,10 @@
+package com.wskbuild.mydeepseek.gateway;
+import org.json.JSONObject;import java.util.function.Consumer;
+/** Parses DeepSeek SSE data events and extracts assistant text. */
+public final class DeepSeekStreamParser {
+ private final Consumer<String> sink;private final StringBuilder event=new StringBuilder();private String responseId;
+ public DeepSeekStreamParser(Consumer<String> sink){this.sink=sink;}
+ public void line(String line){if(line==null||line.startsWith(":"))return;if(line.isEmpty()){dispatch();return;}if(line.startsWith("data:")){if(event.length()>0)event.append('\n');String v=line.substring(5);if(v.startsWith(" "))v=v.substring(1);event.append(v);}}
+ public String responseId(){return responseId;}
+ private void dispatch(){if(event.length()==0)return;String raw=event.toString();event.setLength(0);if("[DONE]".equals(raw))return;try{JSONObject root=new JSONObject(raw),data=root.optJSONObject("data");if(data!=null){JSONObject msg=data.optJSONObject("message");if(msg!=null)responseId=msg.optString("id",responseId);JSONObject biz=data.optJSONObject("biz_data");if(biz!=null){JSONObject m=biz.optJSONObject("message");if(m!=null)responseId=m.optString("id",responseId);}String text=data.optString("content","");if(!text.isEmpty()&&sink!=null)sink.accept(text);org.json.JSONArray choices=data.optJSONArray("choices");if(choices!=null)for(int i=0;i<choices.length();i++){JSONObject c=choices.optJSONObject(i),d=c==null?null:c.optJSONObject("delta");if(d!=null){String t=d.optString("content","");if(!t.isEmpty()&&sink!=null)sink.accept(t);}}}org.json.JSONArray choices=root.optJSONArray("choices");if(choices!=null&&choices.length()>0){JSONObject c=choices.optJSONObject(0),d=c==null?null:c.optJSONObject("delta");if(d!=null){String t=d.optString("content","");if(!t.isEmpty()&&sink!=null)sink.accept(t);}}}catch(Exception ignored){}}
+}

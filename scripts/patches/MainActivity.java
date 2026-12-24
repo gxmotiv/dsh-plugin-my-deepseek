@@ -226,7 +226,7 @@ public class MainActivity extends BridgeActivity {
         root.addView(modeButton, params);
         modeButton.bringToFront();
         workspaceButton = new Button(this);
-        workspaceButton.setText("Workspace");
+        workspaceButton.setText("Agent / Workspace");
         workspaceButton.setTextColor(Color.WHITE);
         workspaceButton.setTextSize(13);
         workspaceButton.setAllCaps(false);
@@ -237,7 +237,7 @@ public class MainActivity extends BridgeActivity {
                 ViewGroup.LayoutParams.WRAP_CONTENT, dp(46), Gravity.BOTTOM | Gravity.END);
         workspaceParams.setMargins(0, 0, dp(12), dp(18));
         root.addView(workspaceButton, workspaceParams);
-        workspaceButton.setVisibility(View.GONE);
+        workspaceButton.setVisibility(View.VISIBLE);
     }
 
     private void switchToWeb() {
@@ -254,7 +254,7 @@ public class MainActivity extends BridgeActivity {
     private void switchToLocal() {
         webMode = false;
         modeButton.setText("DeepSeek Web");
-        if (workspaceButton != null) workspaceButton.setVisibility(View.GONE);
+        if (workspaceButton != null) workspaceButton.setVisibility(View.VISIBLE);
         WebView view = getBridge().getWebView();
         view.removeJavascriptInterface("WorkspaceNative");
         view.loadUrl(getBridge().getAppUrl());

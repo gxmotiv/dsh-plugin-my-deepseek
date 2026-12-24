@@ -1,0 +1,2 @@
+# Website Builder
+Build responsive, accessible phone-first HTML/CSS/JS. Inspect workspace files first. Write complete files with workspace_write, keep dependencies minimal, then preview_refresh. No shell or package manager.

@@ -1,0 +1,2 @@
+# Code Review
+Inspect relevant files. Report confirmed defects by severity with exact paths, evidence and fixes. Check correctness, security, lifecycle, concurrency, compatibility and tests. Separate risks from proven bugs.
