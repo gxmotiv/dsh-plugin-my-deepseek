@@ -55,6 +55,7 @@ jobs:
           if grep -q 'captureDeepSeekHeaders' android/android/app/src/main/java/com/wskbuild/mydeepseek/MainActivity.java; then echo 'Automatic DeepSeek header capture must remain disabled'; exit 1; fi
           grep -q 'isDeepSeekWebHost' android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/GatewayStore.java
           grep -q 'gateway probes are disabled' android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/LocalGatewayService.java
+          if grep -Eq 'DeepSeekWebClient|chat[.]deepseek[.]com|/v1/deepseek|tryDeepSeekWeb' android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/LocalGatewayService.java; then echo 'Gateway must not contain a DeepSeek Web transport'; exit 1; fi
           if grep -Eq 'SESSION_HEADERS|setSessionHeaders|getSessionHeaders|hasFreshSessionHeaders' android/android/app/src/main/java/com/wskbuild/mydeepseek/auth/DeepSeekUserTokenVault.java; then echo 'DeepSeek session-header capture/storage must remain disabled'; exit 1; fi
           test ! -f android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/DeepSeekWebClient.java
           grep -q '/v1/agent/start' android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/LocalGatewayService.java
