@@ -56,6 +56,7 @@ jobs:
           test -f android/android/app/src/main/java/com/wskbuild/mydeepseek/WorkspaceJavascriptBridge.java
           test -f android/android/app/src/main/java/com/wskbuild/mydeepseek/WorkspacePreviewHandler.java
           test -f android/android/app/src/main/java/com/wskbuild/mydeepseek/WorkspaceDrawer.java
+          test -f android/android/app/src/main/java/com/wskbuild/mydeepseek/WorkspaceDrawer.java
           test -f android/android/app/src/main/assets/workspace-bridge.js
           grep -q 'renameFile' android/android/app/src/main/java/com/wskbuild/mydeepseek/WorkspacePlugin.java
           grep -q 'WorkspacePreviewHandler.intercept' android/android/app/src/main/java/com/wskbuild/mydeepseek/MainActivity.java
