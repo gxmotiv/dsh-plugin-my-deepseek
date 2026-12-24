@@ -8,7 +8,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 public final class WorkspaceJavascriptBridge {
  private final File root;
- public WorkspaceJavascriptBridge(Context c){root=new File(c.getFilesDir(),"workspace");if(!root.exists())root.mkdirs();}
+ private final MainActivity activity;
+ public WorkspaceJavascriptBridge(MainActivity a){activity=a;root=new File(a.getFilesDir(),"workspace");if(!root.exists())root.mkdirs();}
+ @JavascriptInterface public void openDrawer(){activity.runOnUiThread(()->WorkspaceDrawer.show(activity));}
  private File resolve(String raw)throws Exception{if(raw==null||raw.trim().isEmpty())throw new IllegalArgumentException("Workspace path is empty");String p=raw.replace('\\','/');if(p.startsWith("/")||p.indexOf(0)>=0)throw new IllegalArgumentException("Invalid workspace path");File f=new File(root,p).getCanonicalFile();String b=root.getCanonicalPath()+File.separator;if(!f.getPath().equals(root.getCanonicalPath())&&!f.getPath().startsWith(b))throw new SecurityException("Workspace path escapes workspace/");return f;}
  @JavascriptInterface public String listFiles(){try{JSONArray a=new JSONArray();walk(root,"",a);return a.toString();}catch(Exception e){return "[]";}}
  private void walk(File d,String prefix,JSONArray out)throws Exception{File[] a=d.listFiles();if(a==null)return;java.util.Arrays.sort(a,(x,y)->x.getName().compareToIgnoreCase(y.getName()));for(File f:a){String p=prefix.isEmpty()?f.getName():prefix+"/"+f.getName();out.put(new JSONObject().put("path",p).put("directory",f.isDirectory()));if(f.isDirectory())walk(f,p,out);}}
