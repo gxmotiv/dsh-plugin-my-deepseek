@@ -73,7 +73,7 @@ public final class GatewayStore {
     }
 
     private static boolean agentProviderAllowed(String id){return "openrouter".equals(id)||"groq".equals(id)||"cohere".equals(id)||"modelscope".equals(id)||"cloudflare".equals(id)||"gemini".equals(id);}
-    private void enforceAgentProviderPolicy(){JSONArray old=providers(),out=new JSONArray();for(int i=0;i<old.length();i++){JSONObject p=old.optJSONObject(i);if(p==null)continue;try{JSONObject c=new JSONObject(p.toString());String id=c.optString("id","");c.put("agentAllowed",agentProviderAllowed(id));if(agentProviderAllowed(id)){c.put("freeTierEligible",true);int priority="openrouter".equals(id)?10:"groq".equals(id)?20:"gemini".equals(id)?30:"cloudflare".equals(id)?40:"cohere".equals(id)?50:60;c.put("priority",priority);}else c.put("freeTierEligible",false);out.put(c);}catch(Exception ignored){}}prefs.edit().putString(PROVIDERS,out.toString()).apply();}
+    private void enforceAgentProviderPolicy(){JSONArray old=providers(),out=new JSONArray();for(int i=0;i<old.length();i++){JSONObject p=old.optJSONObject(i);if(p==null)continue;try{JSONObject c=new JSONObject(p.toString());String id=c.optString("id","");c.put("agentAllowed",agentProviderAllowed(id));if(agentProviderAllowed(id)){c.put("freeTierEligible",true);int priority="openrouter".equals(id)?10:"groq".equals(id)?20:"cohere".equals(id)?30:"modelscope".equals(id)?40:"cloudflare".equals(id)?50:60;c.put("priority",priority);}else c.put("freeTierEligible",false);out.put(c);}catch(Exception ignored){}}prefs.edit().putString(PROVIDERS,out.toString()).apply();}
 
     private JSONArray providers() {
         try { return new JSONArray(prefs.getString(PROVIDERS,"[]")); }
