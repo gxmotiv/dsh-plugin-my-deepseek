@@ -41,7 +41,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.Semaphore;
-import java.util.UUID;
 
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
@@ -75,13 +74,11 @@ public final class LocalGatewayService extends Service {
     private ServerSocket server;
     private ExecutorService clients;
     private GatewayStore store;
-    private DeepSeekWebClient deepSeekWeb;
     private AgentRuntime agentRuntime;
 
     @Override public void onCreate() {
         super.onCreate();
         store = new GatewayStore(this);
-        deepSeekWeb = new DeepSeekWebClient(this);
         agentRuntime = new AgentRuntime(this, store);
         startForeground(NOTIFICATION_ID, notification());
         startServer();
@@ -89,7 +86,6 @@ public final class LocalGatewayService extends Service {
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (store == null) store = new GatewayStore(this);
-        if (deepSeekWeb == null) deepSeekWeb = new DeepSeekWebClient(this);
         if (agentRuntime == null) agentRuntime = new AgentRuntime(this, store);
         if (clients == null || clients.isShutdown()) startServer();
         return START_STICKY;
@@ -100,7 +96,6 @@ public final class LocalGatewayService extends Service {
     @Override public void onDestroy() {
         stopping = true;
         if (agentRuntime != null) agentRuntime.shutdown();
-        if (deepSeekWeb != null) deepSeekWeb.cancelCurrent();
         RUNNING.set(false);
         try { if (server != null) server.close(); } catch (Exception ignored) { }
         if (clients != null) clients.shutdownNow();
@@ -209,11 +204,6 @@ public final class LocalGatewayService extends Service {
         if ("POST".equals(method) && "/v1/agent/start".equals(path)) { writeJson(out, 200, agentRuntime.start(new JSONObject(body)), origin); return; }
         if ("POST".equals(method) && "/v1/agent/stop".equals(path)) { writeJson(out, 200, agentRuntime.stop(), origin); return; }
         if ("POST".equals(method) && "/v1/agent/approve".equals(path)) { writeJson(out, 200, agentRuntime.approve(new JSONObject(body)), origin); return; }
-        if ("GET".equals(method) && "/v1/deepseek/status".equals(path)) { writeJson(out, 200, deepSeekWeb.status(), origin); return; }
-        if ("POST".equals(method) && "/v1/deepseek/self-test".equals(path)) {
-            boolean ok = deepSeekWeb.ensureSelfTest();
-            writeJson(out, ok ? 200 : 503, new JSONObject().put("ok", ok).put("status", deepSeekWeb.status()), origin); return;
-        }
         if ("POST".equals(method) && "/v1/chat/completions".equals(path)) { chat(new JSONObject(body), origin, out); return; }
         if ("POST".equals(method) && "/anthropic/v1/messages".equals(path)) { chatAnthropic(new JSONObject(body), origin, out); return; }
         if ("POST".equals(method) && "/anthropic/v1/files".equals(path)) {
@@ -233,94 +223,14 @@ public final class LocalGatewayService extends Service {
         }
         try {
             String requested = input.optString("model", "auto");
-            boolean useWeb = "auto".equalsIgnoreCase(requested) || "deepseek-web".equalsIgnoreCase(requested) || requested.startsWith("deepseek-web/");
-            if (!useWeb || !tryDeepSeekWeb(input, origin, clientOut)) chatInternal(input, origin, clientOut, false, high);
+            if ("deepseek-web".equalsIgnoreCase(requested) || requested.startsWith("deepseek-web/")) {
+                writeJson(clientOut, 400, error("DeepSeek Web is manual-only. Use the WebView chat; gateway requests support official API providers only."), origin);
+                return;
+            }
+            chatInternal(input, origin, clientOut, false, high);
         } finally { if (!high) LOW_TRAFFIC_GATE.release(); }
     }
 
-
-    private boolean tryDeepSeekWeb(JSONObject input, String origin, OutputStream out) throws Exception {
-        if (deepSeekWeb == null || !deepSeekWeb.ensureSelfTest()) return false;
-        String token = new com.wskbuild.mydeepseek.auth.DeepSeekUserTokenVault(getApplicationContext()).getDeepSeekUserToken();
-        if (token == null || token.isEmpty()) return false;
-        String prompt = deepSeekPrompt(input.optJSONArray("messages"));
-        if (prompt.isEmpty()) return false;
-        String session;
-        try { session = deepSeekWeb.createSession(token); }
-        catch (Exception failure) {
-            deepSeekWeb.markUnavailable("DeepSeek Web session creation failed: " + clip(failure.getMessage(), 240));
-            return false;
-        }
-        final String streamId = "chatcmpl-" + UUID.randomUUID().toString().replace("-", "");
-        final java.util.concurrent.atomic.AtomicBoolean started = new java.util.concurrent.atomic.AtomicBoolean(false);
-        final int[] chars = new int[]{0};
-        try {
-            String answer = deepSeekWeb.complete(token, session, null, prompt, chunk -> {
-                try {
-                    if (!started.getAndSet(true)) writeWebSseHeaders(out, origin);
-                    chars[0] += chunk.length();
-                    writeWebDelta(out, streamId, chunk, null);
-                } catch (IOException error) { throw new RuntimeException(error); }
-            });
-            if (!started.get()) writeWebSseHeaders(out, origin);
-            writeWebDelta(out, streamId, "", "stop");
-            writeSse(out, "data: [DONE]\n\n");
-            out.flush();
-            int tokens = Math.max(1, answer.length() / 4);
-            store.recordTokens("deepseek-web", "deepseek-chat", Math.max(1, prompt.length()/4), tokens, Math.max(1,prompt.length()/4)+tokens);
-            store.recordLastProvider("deepseek-web", "DeepSeek Web");
-            return true;
-        } catch (Exception failure) {
-            if (started.get()) {
-                try {
-                    JSONObject error = new JSONObject().put("error", new JSONObject().put("message", clip(failure.getMessage(), 280)).put("type", "deepseek_web_stream_error"));
-                    writeSse(out, "data: " + error.toString() + "\n\n");
-                    writeSse(out, "data: [DONE]\n\n"); out.flush();
-                } catch (Exception ignored) { }
-                deepSeekWeb.markUnavailable("DeepSeek Web stream failed: " + clip(failure.getMessage(), 240));
-                return true;
-            }
-            deepSeekWeb.markUnavailable("DeepSeek Web completion failed: " + clip(failure.getMessage(), 240));
-            return false;
-        }
-    }
-
-    private String deepSeekPrompt(JSONArray messages) {
-        if (messages == null || messages.length() == 0) return "";
-        StringBuilder prompt = new StringBuilder();
-        int first = Math.max(0, messages.length() - 24);
-        for (int i = first; i < messages.length(); i++) {
-            JSONObject message = messages.optJSONObject(i);
-            if (message == null) continue;
-            String role = message.optString("role", "user");
-            if (!"user".equals(role) && !"assistant".equals(role) && !"system".equals(role)) continue;
-            String text = contentText(message.opt("content"));
-            if (text.isEmpty()) continue;
-            if (prompt.length() > 0) prompt.append("\n\n");
-            prompt.append("[").append(role.toUpperCase(Locale.ROOT)).append("]\n").append(clip(text, 12000));
-        }
-        return prompt.toString();
-    }
-
-    private void writeWebSseHeaders(OutputStream out, String origin) throws IOException {
-        String h = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream; charset=utf-8\r\nCache-Control: no-cache\r\nConnection: close\r\n"
-                + cors(origin) + "Access-Control-Expose-Headers: X-Provider-Id, X-Provider-Name\r\n"
-                + "X-Provider-Id: deepseek-web\r\nX-Provider-Name: DeepSeek Web\r\n\r\n";
-        out.write(h.getBytes(StandardCharsets.UTF_8)); out.flush();
-    }
-
-    private void writeWebDelta(OutputStream out, String id, String text, String finish) throws IOException {
-        try {
-            JSONObject delta = new JSONObject();
-            if (!text.isEmpty()) delta.put("content", text);
-            JSONObject choice = new JSONObject().put("index", 0).put("delta", delta)
-                    .put("finish_reason", finish == null ? JSONObject.NULL : finish);
-            JSONObject chunk = new JSONObject().put("id", id).put("object", "chat.completion.chunk")
-                    .put("created", System.currentTimeMillis()/1000L).put("model", "deepseek-chat")
-                    .put("choices", new JSONArray().put(choice));
-            writeSse(out, "data: " + chunk.toString() + "\n\n"); out.flush();
-        } catch (org.json.JSONException e) { throw new IOException(e); }
-    }
 
     private void chatInternal(JSONObject input, String origin, OutputStream clientOut, boolean anthropic, boolean high) throws Exception {
         String askedModel = input.optString("model", "auto");
