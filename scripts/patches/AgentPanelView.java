@@ -7,6 +7,7 @@ import android.graphics.Color;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
+import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
@@ -28,6 +29,7 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
+import com.wskbuild.mydeepseek.MainActivity;
 
 /** Native Agent panel; communicates only with the loopback gateway. */
 public final class AgentPanelView extends ScrollView {
@@ -41,6 +43,7 @@ public final class AgentPanelView extends ScrollView {
     private final Button run,stop;
     private final TextView status,steps,usage,quota,output;
     private long lastQuotaAt=0;
+    private boolean providerSpinnerInitialized=false;
     private String lastApproval="";
     private final Runnable poller=new Runnable(){@Override public void run(){poll();handler.postDelayed(this,1400);}};
 
@@ -50,10 +53,18 @@ public final class AgentPanelView extends ScrollView {
         TextView heading=label("Agent Runtime",18);heading.setTextColor(Color.WHITE);root.addView(heading);
         status=label("Gateway status: checking…",12);root.addView(status);
         LinearLayout selectors=row();provider=new Spinner(activity);mode=new Spinner(activity);
-        provider.setAdapter(new ArrayAdapter<>(activity,android.R.layout.simple_spinner_dropdown_item,new String[]{"Auto · official free APIs","OpenRouter","Groq","Cohere","ModelScope","Cloudflare Workers AI","Gemini"}));
+        provider.setAdapter(new ArrayAdapter<>(activity,android.R.layout.simple_spinner_dropdown_item,new String[]{"Auto · Free APIs only","OpenRouter","Groq","Cohere","ModelScope","Cloudflare Workers AI","Gemini","DeepSeek Web · manual only"}));
+        provider.setSelection(0,false);
+        provider.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+            @Override public void onNothingSelected(AdapterView<?> parent){}
+            @Override public void onItemSelected(AdapterView<?> parent,View view,int position,long id){
+                if(!providerSpinnerInitialized){providerSpinnerInitialized=true;return;}
+                if(position==7){provider.setSelection(0,false);showManualDeepSeekWarning();}
+            }
+        });
         mode.setAdapter(new ArrayAdapter<>(activity,android.R.layout.simple_spinner_dropdown_item,new String[]{"Chat","Expert · max 3 tool steps","Master · max 8 steps"}));
         selectors.addView(provider,new LinearLayout.LayoutParams(0,-2,1));selectors.addView(mode,new LinearLayout.LayoutParams(0,-2,1));root.addView(selectors);
-        root.addView(label("Auto priority: OpenRouter → Groq → Gemini → Cloudflare → Cohere → ModelScope. DeepSeek Web remains manual-only.",11));
+        root.addView(label("Auto uses free official APIs only: OpenRouter → Groq → Cohere → ModelScope → Cloudflare → Gemini. DeepSeek Web is separate manual WebView chat; it is never an agent provider.",11));
         prompt=new EditText(activity);prompt.setTextColor(Color.WHITE);prompt.setHintTextColor(0xffaaaaaa);prompt.setHint("Describe the task for the agent…");prompt.setGravity(48);prompt.setMinLines(3);prompt.setMaxLines(6);root.addView(prompt,new LinearLayout.LayoutParams(-1,-2));
         TextView skillTitle=label("Skill packs",13);root.addView(skillTitle);
         LinearLayout skillGrid=new LinearLayout(activity);skillGrid.setOrientation(LinearLayout.VERTICAL);
@@ -82,7 +93,15 @@ public final class AgentPanelView extends ScrollView {
     private void addSkill(LinearLayout parent,String key,String title) {
         CheckBox box=new CheckBox(activity);box.setText(title);box.setTextColor(Color.WHITE);box.setButtonTintList(android.content.res.ColorStateList.valueOf(0xff8ab4f8));parent.addView(box);skills.put(key,box);
     }
+    private void showManualDeepSeekWarning(){
+        new AlertDialog.Builder(activity).setTitle("DeepSeek Web — manual only")
+                .setMessage("DeepSeek Web cannot be used by Agent or Auto routing. Web session automation risks DeepSeek account suspension — use a throwaway account only.\n\nNo agent, probe, or gateway request will be sent to DeepSeek Web. To chat, open the WebView and tap Send yourself. The WebView keeps its own signed-in session; errors are shown there and never trigger an automatic provider switch.")
+                .setCancelable(false)
+                .setPositiveButton("Open manual WebView",(d,w)->{if(activity instanceof MainActivity)((MainActivity)activity).openDeepSeekWebManually();})
+                .setNegativeButton("Cancel",null).show();
+    }
     private void startAgent() {
+        int selected=provider.getSelectedItemPosition();if(selected==7){provider.setSelection(0,false);showManualDeepSeekWarning();return;}
         String task=prompt.getText().toString().trim();if(task.isEmpty()){prompt.setError("Enter a task");return;}
         JSONArray chosen=new JSONArray();for(Map.Entry<String,CheckBox> e:skills.entrySet())if(e.getValue().isChecked())chosen.put(e.getKey());
         int p=provider.getSelectedItemPosition();int m=mode.getSelectedItemPosition();
