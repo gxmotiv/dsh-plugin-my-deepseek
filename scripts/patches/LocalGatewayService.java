@@ -366,7 +366,16 @@ public final class LocalGatewayService extends Service {
                     retrySeconds = Math.max(retrySeconds, retryAfter(upstream.header("retry-after")));
                     if (code == 429) sawRateLimit = true;
                     lastFailure = "Provider " + id + " returned HTTP " + code + ": " + clip(message, 700);
-                    if (code == 429 || code >= 500) { upstream.close(); continue; }
+                    if (code == 429 || code >= 500) {
+                        if (code == 429 && attempt + 1 < maxAttempts) {
+                            int backoff = Math.max(retryAfter(upstream.header("retry-after")), 1 << Math.min(attempt, 5));
+                            retrySeconds = Math.max(retrySeconds, backoff);
+                            upstream.close();
+                            try { Thread.sleep(backoff * 1000L); }
+                            catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); throw interrupted; }
+                        } else upstream.close();
+                        continue;
+                    }
                     writeProviderError(clientOut, origin, code, id, lastFailure, retrySeconds); return;
                 }
                 responseStarted = true;
