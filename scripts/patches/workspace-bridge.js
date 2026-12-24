@@ -150,38 +150,32 @@
 
   const seenTools = new WeakSet();
   function parseToolMarker(text) {
-    const marker = text.match(/\\{\\s*"tool"\\s*:/);
-    if (!marker) return null;
-    const start = marker.index;
-    let depth = 0, quoted = false, escaped = false;
-    for (let i = start; i < text.length; i++) {
-      const ch = text[i];
-      if (quoted) {
-        if (escaped) escaped = false;
-        else if (ch === '\\') escaped = true;
-        else if (ch === '"') quoted = false;
-      } else if (ch === '"') quoted = true;
-      else if (ch === '{') depth++;
-      else if (ch === '}') {
-        depth--;
-        if (depth === 0) {
-          const raw = text.slice(start, i + 1);
-          try {
-            const obj = JSON.parse(raw);
-            if (['workspace_write','workspace_read','workspace_list'].includes(obj.tool)) return {raw,obj};
-          } catch (_) { return null; }
-        }
-      }
-    }
-    return null;
+    const raw = String(text || '').trim();
+    if (!raw || /[\r\n]/.test(raw) || raw[0] !== '{' || raw[raw.length - 1] !== '}') return null;
+    let obj;
+    try { obj = JSON.parse(raw); } catch (_) { return null; }
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
+    const keys = Object.keys(obj).sort();
+    if (obj.tool === 'workspace_list') {
+      if (keys.length !== 1 || keys[0] !== 'tool') return null;
+    } else if (obj.tool === 'workspace_read') {
+      if (keys.length !== 2 || keys[0] !== 'path' || keys[1] !== 'tool' ||
+          typeof obj.path !== 'string' || !obj.path.trim()) return null;
+    } else if (obj.tool === 'workspace_write') {
+      if (keys.length !== 3 || keys[0] !== 'content' || keys[1] !== 'path' || keys[2] !== 'tool' ||
+          typeof obj.path !== 'string' || !obj.path.trim() || typeof obj.content !== 'string') return null;
+    } else return null;
+    return { raw, obj };
   }
   function inspectToolMarkers() {
     const nodes = document.querySelectorAll('[data-message-author-role="assistant"],[data-testid*="message"],.markdown');
     nodes.forEach(node => {
-      if (seenTools.has(node)) return;
-      const parsed = parseToolMarker((node.innerText || '').trim());
+      if (seenTools.has(node) || node.closest?.('[data-gx-workspace-tool-handled="1"]') ||
+          node.querySelector?.('[data-gx-workspace-tool-handled="1"]')) return;
+      const parsed = parseToolMarker((node.innerText || node.textContent || '').trim());
       if (!parsed) return;
       seenTools.add(node);
+      node.dataset.gxWorkspaceToolHandled = '1';
       const card = document.createElement('div');
       card.style.cssText = 'margin:8px 0;padding:10px;border:1px solid #c18b35;border-radius:10px;background:#fff8e8;color:#222;font:13px system-ui';
       const label = document.createElement('div');
