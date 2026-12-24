@@ -570,6 +570,7 @@ public final class LocalGatewayService extends Service {
         GatewayStore store = new GatewayStore(context);
         JSONObject provider = store.getProvider(providerId);
         if (provider == null) throw new IllegalArgumentException("Unknown provider: " + providerId);
+        if (GatewayStore.isDeepSeekWebHost(provider.optString("baseUrl",""))) throw new SecurityException("DeepSeek Web is manual-only; gateway probes are disabled.");
         String key = store.keyFor(provider);
         if (key == null || key.isEmpty()) throw new IllegalStateException("Save a provider key first");
         Request request = new Request.Builder().url(trimSlash(provider.getString("baseUrl")) + "/models")
