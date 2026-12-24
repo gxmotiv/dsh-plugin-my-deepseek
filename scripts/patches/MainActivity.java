@@ -38,7 +38,8 @@ public class MainActivity extends BridgeActivity {
     private static final String DEEPSEEK_URL = "https://chat.deepseek.com/";
     private static final String MOBILE_UA = "Mozilla/5.0 (Linux; Android 11; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
     private boolean webMode;
-    private Button modeButton;\n    private Button workspaceButton;
+    private Button modeButton;
+    private Button workspaceButton;
 
     @Override public void onCreate(Bundle savedInstanceState) {
         registerPlugin(DeepSeekHybridAuthPlugin.class);
