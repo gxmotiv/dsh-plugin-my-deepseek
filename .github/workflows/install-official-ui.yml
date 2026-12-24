@@ -80,8 +80,10 @@ jobs:
           fi
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/deepseek-stable.jks"
           test -s "$RUNNER_TEMP/deepseek-stable.jks"
-          echo "KEYSTORE_FILE=$RUNNER_TEMP/deepseek-stable.jks" >> "$GITHUB_ENV"
-          echo "CI_VERSION_CODE=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+          export KEYSTORE_FILE="$RUNNER_TEMP/deepseek-stable.jks"
+          export CI_VERSION_CODE="$GITHUB_RUN_NUMBER"
+          echo "KEYSTORE_FILE=$KEYSTORE_FILE" >> "$GITHUB_ENV"
+          echo "CI_VERSION_CODE=$CI_VERSION_CODE" >> "$GITHUB_ENV"
           ./gradlew assembleDebug --console=plain
           cd ../..
           ASSETS='android/android/app/src/main/assets/public'
