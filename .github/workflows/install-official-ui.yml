@@ -54,6 +54,13 @@ jobs:
           grep -q 'setSessionHeaders' android/android/app/src/main/java/com/wskbuild/mydeepseek/auth/DeepSeekUserTokenVault.java
           test -f android/android/app/src/main/java/com/wskbuild/mydeepseek/WorkspacePlugin.java
           grep -q 'WorkspacePlugin.class' android/android/app/src/main/java/com/wskbuild/mydeepseek/MainActivity.java
+          test -f android/android/app/src/main/java/com/wskbuild/mydeepseek/WorkspaceJavascriptBridge.java
+          test -f android/android/app/src/main/java/com/wskbuild/mydeepseek/WorkspacePreviewHandler.java
+          test -f android/android/app/src/main/assets/workspace-bridge.js
+          grep -q 'renameFile' android/android/app/src/main/java/com/wskbuild/mydeepseek/WorkspacePlugin.java
+          grep -q 'WorkspacePreviewHandler.intercept' android/android/app/src/main/java/com/wskbuild/mydeepseek/MainActivity.java
+          grep -q 'injectWorkspaceBridge' android/android/app/src/main/java/com/wskbuild/mydeepseek/MainActivity.java
+          grep -q 'WorkspaceStudio' web/src/entries/mobile.tsx
           # Check the compiled WebView payload below; unused vendor source may retain dead legacy strings.
           # Installer transformations are build-only; do not push from concurrent workflow runs.
           pnpm install --frozen-lockfile
@@ -70,13 +77,48 @@ jobs:
           test -d "$ASSETS"
           grep -Raq 'ProviderSettings' "$ASSETS"
           grep -Raq 'GatewayControls' "$ASSETS"
+          grep -Raq 'WorkspaceStudio' "$ASSETS"
+          grep -Raq 'Run / Reload' "$ASSETS"
           grep -Raq 'Models' "$ASSETS"
           grep -Raq 'DeepSeek hybrid token & backup' "$ASSETS"
-          grep -q 'DeepSeekHybridAuthPlugin.class' android/android/app/src/main/java/com/wskbuild/mydeepseek/MainActivity.java
-          grep -q 'LocalGatewayPlugin.class' android/android/app/src/main/java/com/wskbuild/mydeepseek/MainActivity.java
           if grep -Raiq 'DeepSeek Harness' "$ASSETS"; then echo 'Old app-controlled branding remains'; exit 1; fi
           if grep -Raiq 'platform.deepseek.com/auth-api/v0/dsh/auth_init' "$ASSETS"; then echo 'DSH OAuth endpoint remains'; exit 1; fi
-          echo 'Verified local UI, provider/gateway controls, token/Gist settings, direct DeepSeek URL and absence of proxy/DSH OAuth.'
+          APK='android/android/app/build/outputs/apk/debug/app-debug.apk'
+          test -s "$APK"
+          echo "Raw APK bytes: $(stat -c%s "$APK")"
+          DEX_STRINGS="$(mktemp)"
+          while IFS= read -r dex; do unzip -p "$APK" "$dex" | strings >> "$DEX_STRINGS"; done < <(unzip -Z1 "$APK" | grep -E '^classes([0-9]+)?\.dex      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: deepseek-hybrid-debug-apk
+          path: android/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+)
+          for symbol in \
+            'com/wskbuild/mydeepseek/DeepSeekHybridAuthPlugin' \
+            'com/wskbuild/mydeepseek/LocalGatewayPlugin' \
+            'com/wskbuild/mydeepseek/WorkspacePlugin' \
+            'com/wskbuild/mydeepseek/WorkspaceJavascriptBridge' \
+            'com/wskbuild/mydeepseek/WorkspacePreviewHandler' \
+            'com/wskbuild/mydeepseek/gateway/LocalGatewayService' \
+            'com/wskbuild/mydeepseek/gateway/GatewayStore' \
+            'com/wskbuild/mydeepseek/auth/DeepSeekUserTokenVault'; do
+            grep -Fq "$symbol" "$DEX_STRINGS" || { echo "Missing compiled DEX class: $symbol"; exit 1; }
+          done
+          for method in setSessionHeaders getSessionHeaders hasFreshSessionHeaders setDeepSeekUserToken; do
+            grep -Fq "$method" "$DEX_STRINGS" || { echo "Missing compiled vault method: $method"; exit 1; }
+          done
+          unzip -Z1 "$APK" | grep -q '^assets/workspace-bridge.js      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: deepseek-hybrid-debug-apk
+          path: android/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+ || { echo 'Missing packaged workspace bridge JS'; exit 1; }
+          rm -f "$DEX_STRINGS"
+          echo 'Verified compiled provider/gateway/auth/workspace classes, vault methods, web UI bundles and packaged bridge.'
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
