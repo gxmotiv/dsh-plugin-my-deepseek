@@ -164,7 +164,7 @@ public final class AgentRuntime {
     private boolean isAgentProvider(String id){for(String p:AGENT_PROVIDERS)if(p.equals(id))return true;return false;}
     private boolean officialEndpoint(JSONObject p)throws Exception{
         java.net.URL u=new java.net.URL(p.optString("baseUrl",""));String host=u.getHost().toLowerCase(Locale.ROOT),id=p.optString("id","");
-        String expected="openrouter".equals(id)?"api.openrouter.ai":"groq".equals(id)?"api.groq.com":"cohere".equals(id)?"api.cohere.com":"modelscope".equals(id)?"api-inference.modelscope.ai":"cloudflare".equals(id)?"api.cloudflare.com":"gemini".equals(id)?"generativelanguage.googleapis.com":"";
+        String expected="openrouter".equals(id)?"openrouter.ai":"groq".equals(id)?"api.groq.com":"cohere".equals(id)?"api.cohere.com":"modelscope".equals(id)?"api-inference.modelscope.ai":"cloudflare".equals(id)?"api.cloudflare.com":"gemini".equals(id)?"generativelanguage.googleapis.com":"";
         return "https".equalsIgnoreCase(u.getProtocol())&&!expected.isEmpty()&&expected.equals(host);
     }
     private String callModel(String prompt,String provider,int ignoredRemaining)throws Exception {
