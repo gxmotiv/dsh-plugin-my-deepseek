@@ -7,7 +7,7 @@ target = root / "android/android/app/src/main/java/com/wskbuild/mydeepseek/MainA
 target.parent.mkdir(parents=True, exist_ok=True)
 shutil.copyfile(patches / "MainActivity.java", target)
 
-# Restore the encrypted session-header vault after the legacy gateway payload is decoded.
+# Restore the userToken vault after the legacy gateway payload is decoded; WebView sessions stay inside WebView.
 vault_source = root / "scripts/patches/auth/DeepSeekUserTokenVault.java"
 vault_target = root / "android/android/app/src/main/java/com/wskbuild/mydeepseek/auth/DeepSeekUserTokenVault.java"
 vault_target.parent.mkdir(parents=True, exist_ok=True)
@@ -27,8 +27,7 @@ shutil.copyfile(root / "scripts/patches/workspace-bridge.js", asset_root / "work
 # Increment 1B: native web provider, bounded agent runtime, and native Agent panel.
 gateway_root = java_root / "gateway"
 gateway_root.mkdir(parents=True, exist_ok=True)
-for name in ["LocalGatewayService.java", "DeepSeekHashV1.java", "DeepSeekStreamParser.java",
-             "DeepSeekWebClient.java", "AgentRuntime.java", "AgentTools.java", "AgentPanelView.java"]:
+for name in ["LocalGatewayService.java", "AgentRuntime.java", "AgentTools.java", "AgentPanelView.java"]:
     source = root / "scripts/patches" / name
     if not source.exists():
         raise SystemExit("Missing Increment 1B source: " + str(source))
