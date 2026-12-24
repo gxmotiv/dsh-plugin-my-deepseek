@@ -61,9 +61,23 @@ jobs:
       - name: Drop the Capacitor-generated splash bitmap
         run: find android/android/app/src/main/res -name 'splash.png' -delete
 
-      - name: Build the debug APK
+      - name: Build the stable-signed debug APK
         working-directory: android/android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          set -euo pipefail
+          : "${KEYSTORE_BASE64:?Missing KEYSTORE_BASE64 secret}"
+          : "${KEYSTORE_PASSWORD:?Missing KEYSTORE_PASSWORD secret}"
+          : "${KEY_ALIAS:?Missing KEY_ALIAS secret}"
+          : "${KEY_PASSWORD:?Missing KEY_PASSWORD secret}"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/deepseek-stable.jks"
+          test -s "$RUNNER_TEMP/deepseek-stable.jks"
+          export KEYSTORE_FILE="$RUNNER_TEMP/deepseek-stable.jks"
+          export CI_VERSION_CODE="$GITHUB_RUN_NUMBER"
           chmod +x gradlew
           ./gradlew assembleDebug --console=plain
 
