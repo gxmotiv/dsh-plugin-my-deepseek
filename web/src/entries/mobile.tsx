@@ -1,5 +1,7 @@
 /** Standalone full-page mobile entry for Capacitor WebView and ArkWeb. */
-import { createRoot } from 'react-dom/client'\nimport { useState } from 'react'\nimport { WorkspaceStudio } from '../components/WorkspaceStudio.js'
+import { createRoot } from 'react-dom/client'
+import { useState } from 'react'
+import { WorkspaceStudio } from '../components/WorkspaceStudio.js'
 import { App } from '../../../vendor/chat-demo-src/app/App.js'
 import { setupTheme } from '../../../vendor/chat-demo-src/app/theme.js'
 import { ensureKatex } from '../../../vendor/chat-demo-src/services/markdown/katex.js'
