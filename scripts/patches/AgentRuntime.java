@@ -85,7 +85,7 @@ public final class AgentRuntime {
             String transcript="[SYSTEM]\n"+system+"\n\n[USER]\n"+prompt;
             if("chat".equals(mode)){String answer=callModel(transcript,provider,2048);incrementStep();append("\n"+answer);finish("completed","Chat complete");return;}
             int maxTools="expert".equals(mode)?3:8, maxSteps=Math.min("expert".equals(mode)?3:8,skillCap), tools=0;
-            synchronized(lock){state.put("maxSteps",maxSteps);}
+            synchronized(lock){try{state.put("maxSteps",maxSteps);}catch(Exception ignored){}}
             while(!stopped.get()&&tools<maxTools&&stepCount()<maxSteps) {
                 if("master".equals(mode)&&stepCount()>=maxSteps-1)break;
                 update("thinking","Model is planning the next action");
