@@ -24,6 +24,11 @@ public final class WorkspacePlugin extends Plugin {
         super.load();
         root = new File(getContext().getFilesDir(), "workspace");
         if (!root.exists()) root.mkdirs();
+        File index = new File(root, "index.html");
+        if (!index.exists()) {
+            String starter = "<!doctype html><html><head><meta name=\\"viewport\\" content=\\"width=device-width,initial-scale=1\\"><link rel=\\"stylesheet\\" href=\\"styles.css\\"></head><body><main id=\\"app\\">Workspace preview</main><script src=\\"app.js\\"></script></body></html>";
+            try { Files.write(index.toPath(), starter.getBytes(StandardCharsets.UTF_8)); } catch (Exception ignored) { }
+        }
     }
 
     private File resolve(String raw) throws Exception {
