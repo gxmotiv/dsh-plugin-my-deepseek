@@ -66,7 +66,6 @@ public final class AgentPanelView extends ScrollView {
         addSkill(skillGrid,"grill-me","Grill me");
         addSkill(skillGrid,"to-spec","To spec");
         addSkill(skillGrid,"website-builder","Website builder");
-        addSkill(skillGrid,"code-review","Code review");
         addSkill(skillGrid,"android-debug","Android debug");
         addSkill(skillGrid,"web-research","Web research");
         addSkill(skillGrid,"prompt-engineer","Prompt engineer");
