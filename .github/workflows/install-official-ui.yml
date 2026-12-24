@@ -62,6 +62,11 @@ jobs:
           test -f android/android/app/src/main/java/com/wskbuild/mydeepseek/WorkspacePreviewHandler.java
           test -f android/android/app/src/main/java/com/wskbuild/mydeepseek/WorkspaceDrawer.java
           test -f android/android/app/src/main/assets/workspace-bridge.js
+          grep -q 'findArtifactCards' android/android/app/src/main/assets/workspace-bridge.js
+          grep -q 'Save to App Workspace' android/android/app/src/main/assets/workspace-bridge.js
+          grep -q 'parseToolMarker' android/android/app/src/main/assets/workspace-bridge.js
+          grep -q 'workspaceContextEnabled' android/android/app/src/main/assets/workspace-bridge.js
+          node --check android/android/app/src/main/assets/workspace-bridge.js
           grep -q 'renameFile' android/android/app/src/main/java/com/wskbuild/mydeepseek/WorkspacePlugin.java
           grep -q 'WorkspacePreviewHandler.intercept' android/android/app/src/main/java/com/wskbuild/mydeepseek/MainActivity.java
           grep -q 'injectWorkspaceBridge' android/android/app/src/main/java/com/wskbuild/mydeepseek/MainActivity.java
@@ -118,7 +123,7 @@ jobs:
             'com/wskbuild/mydeepseek/auth/DeepSeekUserTokenVault'; do
             grep -Fq "$symbol" "$DEX_STRINGS" || { echo "Missing compiled DEX class: $symbol"; exit 1; }
           done
-          for method in setSessionHeaders getSessionHeaders hasFreshSessionHeaders setDeepSeekUserToken; do
+          for method in setSessionHeaders getSessionHeaders hasFreshSessionHeaders setDeepSeekUserToken requestTool setWorkspaceContextEnabled getWorkspaceContext; do
             grep -Fq "$method" "$DEX_STRINGS" || { echo "Missing compiled vault method: $method"; exit 1; }
           done
           unzip -Z1 "$APK" | grep -Fxq 'assets/workspace-bridge.js' || { echo 'Missing packaged workspace bridge JS'; exit 1; }
