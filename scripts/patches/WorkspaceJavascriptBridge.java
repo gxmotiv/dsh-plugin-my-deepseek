@@ -64,7 +64,9 @@ public final class WorkspaceJavascriptBridge {
                 if (item.length()!=3) return "error";
                 String path=item.getString("path"), content=item.getString("content"), lang=item.getString("lang");
                 if (!("html".equals(lang)||"css".equals(lang)||"js".equals(lang)||"ts".equals(lang))) return "error";
-                if (!path.matches("(index|styles|app)(-[2-9][0-9]*)?\\.(html|css|js|ts)")) return "error";
+                String base = "html".equals(lang) ? "index" : "css".equals(lang) ? "styles" : "app";
+                String ext = "html".equals(lang) ? "html" : "css".equals(lang) ? "css" : "js".equals(lang) ? "js" : "ts";
+                if (!path.matches(base + "(-[2-9]|-[1-9][0-9]+)?\\." + ext)) return "error";
                 if (!names.add(path)) return "error";
                 byte[] bytes=content.getBytes(StandardCharsets.UTF_8);
                 if(bytes.length>2097152)return "error";
