@@ -120,6 +120,34 @@
     });
   }
 
+  function addWorkspaceContext(input) {
+    if (!input || input.dataset.gxContextInserted === '1' || !native.workspaceContextEnabled || !native.workspaceContextEnabled()) return;
+    const context = native.getWorkspaceContext ? native.getWorkspaceContext() : '';
+    if (!context) return;
+    const prefix = '[Workspace Context]\\n' + context + '\\n[End Workspace Context]\\n\\n';
+    const value = input.value !== undefined ? input.value : (input.innerText || input.textContent || '');
+    if (value.startsWith(prefix)) return;
+    const next = prefix + value;
+    if (input.value !== undefined) {
+      const proto = Object.getPrototypeOf(input), desc = Object.getOwnPropertyDescriptor(proto, 'value');
+      if (desc && desc.set) desc.set.call(input, next); else input.value = next;
+    } else input.textContent = next;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dataset.gxContextInserted = '1';
+    setTimeout(() => { try { delete input.dataset.gxContextInserted; } catch (_) {} }, 1200);
+  }
+  function composer() {
+    return document.querySelector('textarea:not([disabled])') ||
+      document.querySelector('[contenteditable="true"][data-testid], [contenteditable="true"]');
+  }
+  document.addEventListener('click', event => {
+    const b = event.target.closest?.('button,[role="button"]');
+    if (b && /send|submit/i.test((b.innerText || '') + ' ' + (b.getAttribute('aria-label') || ''))) addWorkspaceContext(composer());
+  }, true);
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && !event.shiftKey) addWorkspaceContext(composer());
+  }, true);
+
   const seenTools = new WeakSet();
   function inspectToolMarkers() {
     const nodes = document.querySelectorAll('[data-message-author-role="assistant"],[data-testid*="message"],.markdown');
