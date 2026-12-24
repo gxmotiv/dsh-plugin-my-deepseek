@@ -53,6 +53,8 @@ public class MainActivity extends BridgeActivity {
 
     public WebView getDeepSeekWebView() { return getBridge() == null ? null : getBridge().getWebView(); }
 
+    public void openDeepSeekWebManually() { if (!webMode) switchToWeb(); }
+
     private void startLocalGateway() {
         Intent intent = new Intent(this, LocalGatewayService.class);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent);
