@@ -29,7 +29,8 @@ public final class WorkspaceDrawer {
         WebView view=currentPreview.get();
         if(view!=null) view.post(()->view.loadUrl("https://appassets.androidplatform.net/workspace/index.html?run="+System.currentTimeMillis()));
     }
-    public static void showPreview(MainActivity activity) { show(activity, true); }\n    public static void show(MainActivity activity) { show(activity, false); }\n    private static void show(MainActivity activity, boolean openPreview) {
+    public static void showPreview(MainActivity activity) { show(activity, true); }
+    public static void show(MainActivity activity) { show(activity, false); }\n    private static void show(MainActivity activity, boolean openPreview) {
         Dialog dialog = new Dialog(activity);
         LinearLayout root = new LinearLayout(activity); root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(14, 12, 14, 12); root.setBackgroundColor(Color.rgb(20,24,30));
