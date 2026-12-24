@@ -74,8 +74,11 @@ jobs:
           test -f android/android/app/src/main/java/com/wskbuild/mydeepseek/WorkspacePreviewHandler.java
           test -f android/android/app/src/main/java/com/wskbuild/mydeepseek/WorkspaceDrawer.java
           test -f android/android/app/src/main/assets/workspace-bridge.js
-          grep -q 'findArtifactCards' android/android/app/src/main/assets/workspace-bridge.js
-          grep -q 'Save to App Workspace' android/android/app/src/main/assets/workspace-bridge.js
+          grep -q 'fencedBlocks' android/android/app/src/main/assets/workspace-bridge.js
+          grep -q 'Save all to Workspace' android/android/app/src/main/assets/workspace-bridge.js
+          grep -q 'saveCodeBlocks' android/android/app/src/main/java/com/wskbuild/mydeepseek/WorkspaceJavascriptBridge.java
+          grep -q 'showMissingFilesWarning' android/android/app/src/main/java/com/wskbuild/mydeepseek/WorkspaceJavascriptBridge.java
+          grep -q 'showPreview' android/android/app/src/main/java/com/wskbuild/mydeepseek/WorkspaceDrawer.java
           grep -q 'parseToolMarker' android/android/app/src/main/assets/workspace-bridge.js
           grep -q 'workspaceContextEnabled' android/android/app/src/main/assets/workspace-bridge.js
           node --check android/android/app/src/main/assets/workspace-bridge.js
