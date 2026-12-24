@@ -150,8 +150,9 @@
 
   const seenTools = new WeakSet();
   function parseToolMarker(text) {
-    const start = text.indexOf('{"tool"');
-    if (start < 0) return null;
+    const marker = text.match(/\\{\\s*"tool"\\s*:/);
+    if (!marker) return null;
+    const start = marker.index;
     let depth = 0, quoted = false, escaped = false;
     for (let i = start; i < text.length; i++) {
       const ch = text[i];
