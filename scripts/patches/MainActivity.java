@@ -38,7 +38,7 @@ public class MainActivity extends BridgeActivity {
     private static final String DEEPSEEK_URL = "https://chat.deepseek.com/";
     private static final String MOBILE_UA = "Mozilla/5.0 (Linux; Android 11; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
     private boolean webMode;
-    private Button modeButton;
+    private Button modeButton;\n    private Button workspaceButton;
 
     @Override public void onCreate(Bundle savedInstanceState) {
         registerPlugin(DeepSeekHybridAuthPlugin.class);
@@ -223,6 +223,19 @@ public class MainActivity extends BridgeActivity {
         params.setMargins(0, dp(42), dp(12), 0);
         root.addView(modeButton, params);
         modeButton.bringToFront();
+        workspaceButton = new Button(this);
+        workspaceButton.setText("Workspace");
+        workspaceButton.setTextColor(Color.WHITE);
+        workspaceButton.setTextSize(13);
+        workspaceButton.setAllCaps(false);
+        workspaceButton.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(35, 82, 135)));
+        workspaceButton.setElevation(dp(12));
+        workspaceButton.setOnClickListener(v -> WorkspaceDrawer.show(this));
+        FrameLayout.LayoutParams workspaceParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(46), Gravity.BOTTOM | Gravity.END);
+        workspaceParams.setMargins(0, 0, dp(12), dp(18));
+        root.addView(workspaceButton, workspaceParams);
+        workspaceButton.setVisibility(View.GONE);
     }
 
     private void switchToWeb() {
