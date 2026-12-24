@@ -53,11 +53,13 @@ jobs:
           test -f android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/AgentRuntime.java
           test -f android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/AgentTools.java
           test -f android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/AgentPanelView.java
+          grep -q 'DeepSeek Web is manual-only' android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/AgentRuntime.java
+          if grep -Eq 'DeepSeekWebClient|chat\\.deepseek\\.com|deepseek-web|ensureSelfTest|createSession|\\.complete\\(' android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/AgentRuntime.java; then echo 'Agent runtime must not call DeepSeek Web'; exit 1; fi
+          if grep -q 'captureDeepSeekHeaders' android/android/app/src/main/java/com/wskbuild/mydeepseek/MainActivity.java; then echo 'Automatic DeepSeek header capture must remain disabled'; exit 1; fi
           grep -q 'DeepSeekHashV1.solveHeader' android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/DeepSeekWebClient.java
-          grep -q 'tryDeepSeekWeb' android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/LocalGatewayService.java
           grep -q '/v1/agent/start' android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/LocalGatewayService.java
-          grep -q 'Re-open DeepSeek Web to refresh headers' android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/DeepSeekWebClient.java
-          for skill in website-builder code-review android-debug web-research prompt-engineer sql-helper; do test -s "android/android/app/src/main/assets/skills/$skill.md"; done
+          for skill in website-builder code-review android-debug web-research prompt-engineer sql-helper brainstorming writing-plans systematic-debugging tdd verification research grill-me to-spec; do test -s "android/android/app/src/main/assets/skills/$skill.md"; done
+          test -s android/android/app/src/main/assets/skills/index.json
           test ! -f android/android/app/src/main/java/com/wskbuild/mydeepseek/DeepSeekAccountPlugin.java
           test ! -f android/android/app/src/main/java/com/wskbuild/mydeepseek/DeepSeekWebProxy.java
           test ! -f android/android/app/src/main/java/com/wskbuild/mydeepseek/EncryptedDeepSeekCookieJar.java
@@ -66,8 +68,6 @@ jobs:
           grep -q 'CookieManager.getInstance().flush' android/android/app/src/main/java/com/wskbuild/mydeepseek/MainActivity.java
           grep -q 'BridgeWebChromeClient' android/android/app/src/main/java/com/wskbuild/mydeepseek/MainActivity.java
           grep -q 'accounts.google.com' android/android/app/src/main/java/com/wskbuild/mydeepseek/MainActivity.java
-          grep -q 'captureDeepSeekHeaders' android/android/app/src/main/java/com/wskbuild/mydeepseek/MainActivity.java
-          grep -q 'setSessionHeaders' android/android/app/src/main/java/com/wskbuild/mydeepseek/auth/DeepSeekUserTokenVault.java
           test -f android/android/app/src/main/java/com/wskbuild/mydeepseek/WorkspacePlugin.java
           test -f android/android/app/src/main/java/com/wskbuild/mydeepseek/WorkspaceJavascriptBridge.java
           test -f android/android/app/src/main/java/com/wskbuild/mydeepseek/WorkspacePreviewHandler.java

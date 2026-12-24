@@ -33,15 +33,21 @@ for name in ["LocalGatewayService.java", "DeepSeekHashV1.java", "DeepSeekStreamP
     if not source.exists():
         raise SystemExit("Missing Increment 1B source: " + str(source))
     shutil.copyfile(source, gateway_root / name)
-skills_source = root / "scripts/patches/skills"
 skills_target = asset_root / "skills"
 skills_target.mkdir(parents=True, exist_ok=True)
-for skill in ["website-builder.md", "code-review.md", "android-debug.md",
-              "web-research.md", "prompt-engineer.md", "sql-helper.md"]:
-    source = skills_source / skill
-    if not source.exists():
-        raise SystemExit("Missing skill pack: " + str(source))
-    shutil.copyfile(source, skills_target / skill)
+for skills_source in [root / "scripts/patches/skills", root / "assets/skills"]:
+    if not skills_source.exists():
+        continue
+    for source in sorted(skills_source.glob("*.md")):
+        if source.is_file():
+            shutil.copyfile(source, skills_target / source.name)
+manifest = root / "assets/skills/index.json"
+if manifest.exists():
+    shutil.copyfile(manifest, skills_target / manifest.name)
+for required in ["brainstorming.md", "writing-plans.md", "systematic-debugging.md", "tdd.md",
+                 "code-review.md", "verification.md", "research.md", "grill-me.md", "to-spec.md"]:
+    if not (skills_target / required).is_file():
+        raise SystemExit("Missing Phase 1D skill pack: " + required)
 # The legacy payload contains older mobile entry files; restore Increment 1A web UI last.
 shutil.copyfile(root / "scripts/patches/mobile.tsx", root / "web/src/entries/mobile.tsx")
 shutil.copyfile(root / "scripts/patches/WorkspaceStudio.tsx", root / "web/src/components/WorkspaceStudio.tsx")
