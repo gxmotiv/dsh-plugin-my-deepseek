@@ -92,6 +92,7 @@ jobs:
             'com/wskbuild/mydeepseek/WorkspacePlugin' \
             'com/wskbuild/mydeepseek/WorkspaceJavascriptBridge' \
             'com/wskbuild/mydeepseek/WorkspacePreviewHandler' \
+            'com/wskbuild/mydeepseek/WorkspaceDrawer' \
             'com/wskbuild/mydeepseek/gateway/LocalGatewayService' \
             'com/wskbuild/mydeepseek/gateway/GatewayStore' \
             'com/wskbuild/mydeepseek/auth/DeepSeekUserTokenVault'; do
