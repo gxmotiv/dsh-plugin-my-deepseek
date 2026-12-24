@@ -23,6 +23,9 @@ for name in ["WorkspacePlugin.java", "WorkspaceJavascriptBridge.java", "Workspac
 asset_root = root / "android/android/app/src/main/assets"
 asset_root.mkdir(parents=True, exist_ok=True)
 shutil.copyfile(root / "scripts/patches/workspace-bridge.js", asset_root / "workspace-bridge.js")
+# The legacy payload contains older mobile entry files; restore Increment 1A web UI last.
+shutil.copyfile(root / "scripts/patches/mobile.tsx", root / "web/src/entries/mobile.tsx")
+shutil.copyfile(root / "scripts/patches/WorkspaceStudio.tsx", root / "web/src/components/WorkspaceStudio.tsx")
 
 
 for relative in [
