@@ -124,7 +124,7 @@
     if (!input || input.dataset.gxContextInserted === '1' || !native.workspaceContextEnabled || !native.workspaceContextEnabled()) return;
     const context = native.getWorkspaceContext ? native.getWorkspaceContext() : '';
     if (!context) return;
-    const prefix = '[Workspace Context]\\n' + context + '\\n[End Workspace Context]\\n\\n';
+    const prefix = '[Workspace Context]\n' + context + '\n[End Workspace Context]\n\n';
     const value = input.value !== undefined ? input.value : (input.innerText || input.textContent || '');
     if (value.startsWith(prefix)) return;
     const next = prefix + value;
