@@ -188,7 +188,7 @@ public final class AgentRuntime {
                 Request req=new Request.Builder().url(trimSlash(p.getString("baseUrl"))+"/chat/completions").header("Authorization","Bearer "+key).header("Content-Type","application/json").post(RequestBody.create(payload.toString(),JSON)).build();
                 try{Call call=http.newCall(req);currentCall.set(call);try(Response response=call.execute()){
                     store.recordRateHeaders(id,model,response);String raw=response.body()==null?"":response.body().string();
-                    if(response.code()==429){int delay=retryAfterSeconds(response.header("retry-after"));if(delay<=0)delay=1<<retry;store.recordLocalRetry(id,delay);last=id+" HTTP 429; retrying after "+delay+" seconds.";if(retry<2){waitBackoff(delay);continue;}break;}
+                    if(response.code()==429){int delay=Math.max(retryAfterSeconds(response.header("retry-after")),1<<retry);store.recordLocalRetry(id,delay);last=id+" HTTP 429; retrying after "+delay+" seconds.";if(retry<2){waitBackoff(delay);continue;}break;}
                     if(!response.isSuccessful()){last=id+" HTTP "+response.code()+": "+clip(raw,350);break;}
                     JSONObject data=new JSONObject(raw);JSONArray choices=data.optJSONArray("choices");JSONObject choice=choices==null?null:choices.optJSONObject(0),message=choice==null?null:choice.optJSONObject("message");String answer=message==null?"":message.optString("content","");
                     if(answer.isEmpty()){last=id+" returned an empty completion.";break;}
