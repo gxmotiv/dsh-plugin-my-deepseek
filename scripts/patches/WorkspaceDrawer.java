@@ -34,6 +34,7 @@ public final class WorkspaceDrawer {
         LinearLayout tabs = row(activity);
         Button workTab=button(activity,"Workspace"), previewTab=button(activity,"Preview");
         tabs.addView(workTab,new LinearLayout.LayoutParams(0,-2,1));tabs.addView(previewTab,new LinearLayout.LayoutParams(0,-2,1));root.addView(tabs);
+        CheckBox contextToggle=new CheckBox(activity);contextToggle.setText("Workspace Context (include file list before sending)");contextToggle.setTextColor(Color.WHITE);contextToggle.setButtonTintList(android.content.res.ColorStateList.valueOf(0xff8ab4f8));contextToggle.setChecked(WorkspaceJavascriptBridge.isContextEnabled());contextToggle.setOnCheckedChangeListener((v,checked)->WorkspaceJavascriptBridge.setContextEnabled(checked));root.addView(contextToggle);
         FrameLayoutCompat content = new FrameLayoutCompat(activity);
         root.addView(content,new LinearLayout.LayoutParams(-1,0,1));
         File workspace = new File(activity.getFilesDir(),"workspace"); if(!workspace.exists())workspace.mkdirs();
