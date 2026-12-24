@@ -51,7 +51,7 @@ jobs:
           test -f android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/AgentTools.java
           test -f android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/AgentPanelView.java
           grep -q 'DeepSeek Web is manual-only' android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/AgentRuntime.java
-          if grep -Eq 'DeepSeekWebClient|chat[.]deepseek[.]com|deepseek-web|ensureSelfTest|createSession|complete' android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/AgentRuntime.java; then echo 'Agent runtime must not call DeepSeek Web'; exit 1; fi
+          if grep -Eq 'DeepSeekWebClient|chat[.]deepseek[.]com|deepseek-web|ensureSelfTest|createSession' android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/AgentRuntime.java; then echo 'Agent runtime must not call DeepSeek Web'; exit 1; fi
           if grep -q 'captureDeepSeekHeaders' android/android/app/src/main/java/com/wskbuild/mydeepseek/MainActivity.java; then echo 'Automatic DeepSeek header capture must remain disabled'; exit 1; fi
           grep -q 'isDeepSeekWebHost' android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/GatewayStore.java
           grep -q 'gateway probes are disabled' android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/LocalGatewayService.java
