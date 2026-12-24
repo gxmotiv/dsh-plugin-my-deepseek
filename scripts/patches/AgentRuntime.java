@@ -79,10 +79,13 @@ public final class AgentRuntime {
     private void run(String prompt,String mode,String provider,JSONArray skills) {
         try {
             String system=systemPrompt(mode,loadSkills(skills));
+            java.util.Set<String> skillTools=skillAllowedTools(skills);
+            int skillCap=skillMaxSteps(skills);
             String transcript="[SYSTEM]\n"+system+"\n\n[USER]\n"+prompt;
             if("chat".equals(mode)){String answer=callModel(transcript,provider,2048);incrementStep();append("\n"+answer);finish("completed","Chat complete");return;}
-            int maxTools="expert".equals(mode)?3:8, maxSteps="expert".equals(mode)?3:8, tools=0;
-            while(!stopped.get()&&tools<maxTools) {
+            int maxTools="expert".equals(mode)?3:8, maxSteps=Math.min("expert".equals(mode)?3:8,skillCap), tools=0;
+            synchronized(lock){state.put("maxSteps",maxSteps);}
+            while(!stopped.get()&&tools<maxTools&&stepCount()<maxSteps) {
                 if("master".equals(mode)&&stepCount()>=maxSteps-1)break;
                 update("thinking","Model is planning the next action");
                 String answer=callModel(transcript,provider,Math.max(256,tokenCap()-tokenUsage()));
@@ -90,7 +93,7 @@ public final class AgentRuntime {
                 String visible=stripTool(answer);if(!visible.trim().isEmpty())append("\n"+visible);
                 JSONObject call=parseTool(answer);if(call==null)break;
                 String tool=call.optString("tool","");
-                if(!AgentTools.allowed(tool)){append("\nBlocked unsupported tool: "+tool);break;}
+                if(!AgentTools.allowed(tool)||!skillTools.contains(tool)){append("\nBlocked tool by the active allow-list or skill policy: "+tool);break;}
                 JSONObject args=call.optJSONObject("args");if(args==null)args=new JSONObject();
                 if(AgentTools.needsApproval(mode,tool)&&!requestApproval(tool,args)){append("\nApproval rejected or timed out; stopped before "+tool+".");break;}
                 if(stopped.get())break;
@@ -129,6 +132,32 @@ public final class AgentRuntime {
                 b.append("\n--- ").append(name).append(" ---\n").append(new String(out.toByteArray(),StandardCharsets.UTF_8)).append('\n');
             }catch(Exception ignored){}
         }return b.toString();
+    }
+    private java.util.Set<String> skillAllowedTools(JSONArray selected) {
+        java.util.Set<String> result=new java.util.HashSet<>();
+        String[] all={"workspace_read","workspace_write","workspace_list","web_fetch","open_url","clipboard_read","clipboard_write","preview_refresh"};
+        if(selected==null||selected.length()==0){java.util.Collections.addAll(result,all);return result;}
+        for(int i=0;i<selected.length();i++){
+            String id=selected.optString(i,"");if(!id.matches("[a-z0-9-]{2,40}"))continue;
+            try(java.io.InputStream in=context.getAssets().open("skills/"+id+".md");java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){
+                byte[] buf=new byte[2048];int n;while((n=in.read(buf))>0)out.write(buf,0,n);
+                String front=new String(out.toByteArray(),StandardCharsets.UTF_8);
+                java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?m)^allowedTools:\\s*\\[([^]]*)\\]").matcher(front);
+                if(m.find())for(String tool:m.group(1).split(",")){String t=tool.trim();if(AgentTools.allowed(t))result.add(t);}
+            }catch(Exception ignored){}
+        }return result;
+    }
+    private int skillMaxSteps(JSONArray selected) {
+        int cap=8;if(selected==null)return cap;
+        for(int i=0;i<selected.length();i++){
+            String id=selected.optString(i,"");if(!id.matches("[a-z0-9-]{2,40}"))continue;
+            try(java.io.InputStream in=context.getAssets().open("skills/"+id+".md");java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){
+                byte[] buf=new byte[1024];int n;while((n=in.read(buf))>0)out.write(buf,0,n);
+                String front=new String(out.toByteArray(),StandardCharsets.UTF_8);
+                java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?m)^maxSteps:\\s*(\\d+)").matcher(front);
+                if(m.find())cap=Math.min(cap,Math.max(1,Math.min(8,Integer.parseInt(m.group(1)))));
+            }catch(Exception ignored){}
+        }return cap;
     }
     private static final String[] AGENT_PROVIDERS={"openrouter","groq","cohere","modelscope","cloudflare","gemini"};
     private boolean isAgentProvider(String id){for(String p:AGENT_PROVIDERS)if(p.equals(id))return true;return false;}
