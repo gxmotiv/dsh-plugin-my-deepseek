@@ -36,6 +36,9 @@ android {
         applicationId "com.wskbuild.mydeepseek"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
+        ndk {
+            abiFilters 'armeabi-v7a'
+        }
         versionCode appVersionCode
         versionName appVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
