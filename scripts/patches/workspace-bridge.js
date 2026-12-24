@@ -1,25 +1,12 @@
 (function(){
- if(window.__gxWorkspaceBridgeInstalled)return;window.__gxWorkspaceBridgeInstalled=true;
- var n=window.WorkspaceNative;if(!n)return;
+ if(window.__gxWorkspaceBridgeInstalled)return;
+ var n=window.WorkspaceNative;if(!n)return;window.__gxWorkspaceBridgeInstalled=true;
  var host=document.createElement('div');host.style.cssText='position:fixed;z-index:2147483647;right:14px;bottom:18px';document.documentElement.appendChild(host);
- var r=host.attachShadow({mode:'open'}),style=document.createElement('style');
- style.textContent=['*{box-sizing:border-box;font:14px system-ui;color:#f5f5f5}','button{border:1px solid #555;background:#20242b;border-radius:9px;padding:9px 12px}','.fab{background:#245b9a;border:0;border-radius:24px;box-shadow:0 4px 18px #0008}','.drawer{display:none;position:fixed;inset:0;background:#111e;align-items:flex-end}','.panel{width:100%;height:92%;background:#15191f;border:1px solid #454b55;border-radius:18px 18px 0 0;padding:12px;display:flex;flex-direction:column;gap:10px}','.bar,.tabs{display:flex;gap:8px;align-items:center}.bar{justify-content:space-between}','.body{min-height:0;flex:1;overflow:auto}.files{max-height:26%;overflow:auto;border:1px solid #444;border-radius:8px;padding:6px}','.files button{margin:3px}.editor{width:100%;height:35%;background:#0b0e12;color:#eee;border:1px solid #555;border-radius:8px;padding:8px;font:12px monospace}','iframe{width:100%;height:100%;border:0;background:white;border-radius:8px}.log{height:22%;overflow:auto;background:#090b0e;border:1px solid #444;padding:6px;font:11px monospace;white-space:pre-wrap}'].join('');
- r.append(style);var fab=document.createElement('button');fab.className='fab';fab.textContent='Workspace';
- var d=document.createElement('div');d.className='drawer';d.innerHTML='<section class="panel"><div class="bar"><b>Workspace</b><button data-close>Close</button></div><div class="tabs"><button data-tab="workspace" aria-selected="true">Workspace</button><button data-tab="preview" aria-selected="false">Preview</button></div><div class="body"><div data-page="workspace"><div class="files"></div><textarea class="editor" placeholder="Open a file or save generated code"></textarea><div class="bar"><input data-new placeholder="new-file.js" style="min-width:0;flex:1;background:#20242b;padding:8px"><button data-create>Create</button><button data-save>Save</button><button data-delete>Delete</button></div></div><div data-page="preview" hidden style="height:100%"><button data-reload>Run / Reload</button><iframe title="Workspace preview" src="https://appassets.androidplatform.net/workspace/index.html"></iframe><div class="log"></div></div></div></section>';
- r.append(fab,d);var q=s=>d.querySelector(s),active='index.html';
- function refresh(){var a=[];try{a=JSON.parse(n.listFiles()||'[]')}catch(e){}q('.files').replaceChildren();a.filter(x=>!x.directory).forEach(x=>{var b=document.createElement('button');b.textContent=x.path;b.onclick=function(){active=x.path;q('.editor').value=n.readFile(active)};q('.files').append(b)})}
- function select(t){d.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===t)));d.querySelectorAll('[data-page]').forEach(p=>p.hidden=p.dataset.page!==t);if(t==='preview')reload()}
- function open(t){d.style.display='flex';refresh();select(t||'workspace')}
- function reload(){q('iframe').src='https://appassets.androidplatform.net/workspace/index.html?run='+Date.now();q('.log').textContent='Preview reloaded'}
- fab.onclick=function(){open()};q('[data-close]').onclick=function(){d.style.display='none'};
- d.querySelectorAll('[data-tab]').forEach(b=>b.onclick=function(){select(b.dataset.tab)});
- q('[data-create]').onclick=function(){var p=q('[data-new]').value.trim();if(p&&n.writeFile(p,'')){active=p;q('.editor').value='';refresh()}};
- q('[data-save]').onclick=function(){if(active&&n.writeFile(active,q('.editor').value)){refresh();q('.log').textContent='Saved '+active}};
- q('[data-delete]').onclick=function(){if(active&&n.deleteFile(active)){active='';q('.editor').value='';refresh()}};
- q('[data-reload]').onclick=reload;
- window.addEventListener('message',function(e){if(e.data&&e.data.__workspaceLog)q('.log').textContent+='\n['+e.data.type+'] '+e.data.message});
- function lang(c){var s=((c.className||'')+' '+(c.parentElement.className||'')).toLowerCase();var m=s.match(/(html|css|javascript|typescript|jsx|tsx|react|js|ts)/);return m?m[1]:''}
- function run(code,l){var p=/^\s*(<!doctype html|<html)/i.test(code)||l==='html'?'index.html':l==='css'?'styles.css':'app.js';if(n.writeFile(p,code)){active=p;q('.editor').value=code;open('preview')}}
- function scan(){document.querySelectorAll('pre > code').forEach(c=>{if(c.dataset.gxWorkspaceAction)return;var l=lang(c);if(!l)return;c.dataset.gxWorkspaceAction='1';var b=document.createElement('button');b.textContent='Run in Workspace';b.className='code-action';b.style.cssText='display:block;margin:6px 0 0 auto';b.onclick=function(){run(c.innerText,l)};c.parentElement.appendChild(b)})}
- var ob=new MutationObserver(scan);ob.observe(document.documentElement,{childList:true,subtree:true});var href=location.href;setInterval(function(){if(location.href!==href){href=location.href;scan()}},900);scan();
+ var root=host.attachShadow({mode:'open'}),style=document.createElement('style');
+ style.textContent='button{font:14px system-ui;color:#fff;background:#245b9a;border:0;border-radius:24px;padding:11px 15px;box-shadow:0 4px 18px #0008}';
+ root.append(style);var fab=document.createElement('button');fab.textContent='Workspace';fab.onclick=function(){n.openDrawer()};root.append(fab);
+ function language(code){var s=((code.className||'')+' '+(code.parentElement.className||'')).toLowerCase();var m=s.match(/(html|css|javascript|typescript|jsx|tsx|react|js|ts)/);return m?m[1]:''}
+ function run(code,lang){var p=/^\\s*(<!doctype html|<html)/i.test(code)||lang==='html'?'index.html':lang==='css'?'styles.css':'app.js';if(n.writeFile(p,code))n.openDrawer()}
+ function scan(){document.querySelectorAll('pre > code').forEach(c=>{if(c.dataset.gxWorkspaceAction)return;var l=language(c);if(!l)return;c.dataset.gxWorkspaceAction='1';var b=document.createElement('button');b.textContent='Run in Workspace';b.style.cssText='display:block;margin:6px 0 0 auto;padding:7px 10px;border-radius:8px;background:#245b9a;color:#fff;border:0';b.onclick=function(){run(c.innerText,l)};c.parentElement.appendChild(b)})}
+ var observer=new MutationObserver(scan);observer.observe(document.documentElement,{childList:true,subtree:true});var href=location.href;setInterval(function(){if(location.href!==href){href=location.href;scan()}},800);scan();
 })();
