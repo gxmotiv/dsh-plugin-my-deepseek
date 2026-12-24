@@ -55,6 +55,7 @@ jobs:
           test -f android/android/app/src/main/java/com/wskbuild/mydeepseek/WorkspacePlugin.java
           test -f android/android/app/src/main/java/com/wskbuild/mydeepseek/WorkspaceJavascriptBridge.java
           test -f android/android/app/src/main/java/com/wskbuild/mydeepseek/WorkspacePreviewHandler.java
+          test -f android/android/app/src/main/java/com/wskbuild/mydeepseek/WorkspaceDrawer.java
           test -f android/android/app/src/main/assets/workspace-bridge.js
           grep -q 'renameFile' android/android/app/src/main/java/com/wskbuild/mydeepseek/WorkspacePlugin.java
           grep -q 'WorkspacePreviewHandler.intercept' android/android/app/src/main/java/com/wskbuild/mydeepseek/MainActivity.java
@@ -74,7 +75,7 @@ jobs:
           test -d "$ASSETS"
           grep -Raq 'ProviderSettings' "$ASSETS"
           grep -Raq 'GatewayControls' "$ASSETS"
-          grep -Raq 'WorkspaceStudio' "$ASSETS"
+          grep -Raq 'Workspace native plugin is unavailable' "$ASSETS"
           grep -Raq 'Run / Reload' "$ASSETS"
           grep -Raq 'Models' "$ASSETS"
           grep -Raq 'DeepSeek hybrid token & backup' "$ASSETS"
