@@ -14,10 +14,6 @@ if (packageVersionFile.exists()) {
 // versionCode 与介面上的版本号无关，只用于让系统区分新旧，必须严格递增。
 // 它保存在 android/android/version.properties，每次发版加一。
 def appVersionCode = 1
-def ciVersionCode = System.getenv('CI_VERSION_CODE')
-if (ciVersionCode != null && ciVersionCode.trim().isInteger() && (ciVersionCode.trim() as int) > 0) {
-    appVersionCode = ciVersionCode.trim() as int
-}
 def versionCodeFile = rootProject.file('version.properties')
 if (versionCodeFile.exists()) {
     def versionProperties = new Properties()
@@ -27,9 +23,12 @@ if (versionCodeFile.exists()) {
         appVersionCode = raw.trim() as int
     }
 }
+def ciVersionCode = System.getenv('CI_VERSION_CODE')
+if (ciVersionCode != null && ciVersionCode.trim().isInteger() && (ciVersionCode.trim() as int) > 0) {
+    appVersionCode = ciVersionCode.trim() as int
+}
 
-// release 产物由 scripts/sign-apk.mjs 在构建后签名：Gradle 启用 V3 时会跳过 V2，
-// 而两个方案都要有时只能显式调用 apksigner。这里只产出未签名包。
+// CI uses one persistent JKS signing key for both debug and release variants.
 android {
     namespace = "com.wskbuild.mydeepseek"
     compileSdk = rootProject.ext.compileSdkVersion
