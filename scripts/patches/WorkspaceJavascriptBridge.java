@@ -39,6 +39,37 @@ public final class WorkspaceJavascriptBridge {
     @JavascriptInterface public boolean writeFile(String p,String s){try{byte[] b=(s==null?"":s).getBytes(StandardCharsets.UTF_8);if(b.length>2097152)return false;File f=resolve(p),d=f.getParentFile();if(d!=null&&!d.exists()&&!d.mkdirs())return false;Files.write(f.toPath(),b);return true;}catch(Exception e){return false;}}
     @JavascriptInterface public boolean deleteFile(String p){try{File f=resolve(p);return f.exists()&&deleteTree(f);}catch(Exception e){return false;}}
     @JavascriptInterface public boolean renameFile(String a,String b){try{File f=resolve(a),t=resolve(b),d=t.getParentFile();if(d!=null&&!d.exists()&&!d.mkdirs())return false;return f.exists()&&!t.exists()&&f.renameTo(t);}catch(Exception e){return false;}}
+    @JavascriptInterface public String saveCodeBlocks(String payload, boolean preview) {
+        try {
+            if (payload == null || payload.length() > 9000000) return "error";
+            JSONArray files = new JSONArray(payload);
+            if (files.length() < 1 || files.length() > 20) return "error";
+            java.util.HashSet<String> names = new java.util.HashSet<>();
+            java.util.ArrayList<File> targets = new java.util.ArrayList<>();
+            java.util.ArrayList<byte[]> contents = new java.util.ArrayList<>();
+            for (int i=0;i<files.length();i++) {
+                JSONObject item=files.getJSONObject(i);
+                if (item.length()!=3) return "error";
+                String path=item.getString("path"), content=item.getString("content"), lang=item.getString("lang");
+                if (!("html".equals(lang)||"css".equals(lang)||"js".equals(lang)||"ts".equals(lang))) return "error";
+                if (!path.matches("(index|styles|app)(-[2-9][0-9]*)?\\.(html|css|js|ts)")) return "error";
+                if (!names.add(path)) return "error";
+                byte[] bytes=content.getBytes(StandardCharsets.UTF_8);
+                if(bytes.length>2097152)return "error";
+                File target=resolve(path);targets.add(target);contents.add(bytes);
+            }
+            for(int i=0;i<targets.size();i++){
+                File parent=targets.get(i).getParentFile();
+                if(parent!=null&&!parent.exists()&&!parent.mkdirs())return "error";
+                File temp=new File(parent,targets.get(i).getName()+".gx-tmp");
+                Files.write(temp.toPath(),contents.get(i));
+                if(targets.get(i).exists()&&!targets.get(i).delete()){temp.delete();return "error";}
+                if(!temp.renameTo(targets.get(i))){temp.delete();return "error";}
+            }
+            if(preview && new File(root,"index.html").isFile()) activity.runOnUiThread(()->WorkspaceDrawer.showPreview(activity));
+            return "saved";
+        } catch(Exception e) { return "error"; }
+    }
     @JavascriptInterface public void requestTool(String raw){
         try {
             if(raw==null||raw.length()>2100000)return;
