@@ -38,6 +38,11 @@ jobs:
           "$sdkmanager" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
       - name: Install direct WebView mode and build
         shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -euxo pipefail
           python3 scripts/install-official-ui-patch.py
@@ -69,6 +74,14 @@ jobs:
           find android/app/src/main -name 'splash.png' -delete
           cd android
           chmod +x gradlew
+          if [ -z "${KEYSTORE_BASE64:-}" ] || [ -z "${KEYSTORE_PASSWORD:-}" ] || [ -z "${KEY_ALIAS:-}" ] || [ -z "${KEY_PASSWORD:-}" ]; then
+            echo "::error::Stable signing is not configured. Add KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD in Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/deepseek-stable.jks"
+          test -s "$RUNNER_TEMP/deepseek-stable.jks"
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/deepseek-stable.jks" >> "$GITHUB_ENV"
+          echo "CI_VERSION_CODE=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
           ./gradlew assembleDebug --console=plain
           cd ../..
           ASSETS='android/android/app/src/main/assets/public'
@@ -84,6 +97,11 @@ jobs:
           APK='android/android/app/build/outputs/apk/debug/app-debug.apk'
           test -s "$APK"
           echo "Raw APK bytes: $(stat -c%s "$APK")"
+          APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          "$APKSIGNER" verify --verbose "$APK"
+          AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
+          "$AAPT" dump badging "$APK" | grep -Fq "package: name='com.wskbuild.mydeepseek'"
+          "$AAPT" dump badging "$APK" | grep -Eq "versionCode='$GITHUB_RUN_NUMBER'"
           DEX_STRINGS="$(mktemp)"
           unzip -Z1 "$APK" | grep 'classes.*dex' | while IFS= read -r dex; do unzip -p "$APK" "$dex"; done | strings > "$DEX_STRINGS"
           for symbol in \
