@@ -1,4 +1,6 @@
 package com.wskbuild.mydeepseek.gateway;
+
+import com.wskbuild.mydeepseek.WorkspaceDrawer;
 import android.content.*;import android.net.Uri;import android.webkit.*;import java.io.*;import java.net.*;import java.nio.charset.StandardCharsets;import org.json.*;
 /** Explicit tool allow-list; no shell or arbitrary execution. */
 public final class AgentTools {
