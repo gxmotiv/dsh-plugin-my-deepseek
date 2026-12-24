@@ -27,7 +27,9 @@ public final class WorkspaceJavascriptBridge {
     }
     public static boolean isContextEnabled(){return contextEnabled;}
     public static void setContextEnabled(boolean enabled){contextEnabled=enabled;}
-    @JavascriptInterface public boolean workspaceContextEnabled(){return contextEnabled;}\n    @JavascriptInterface public void setWorkspaceContextEnabled(boolean enabled){contextEnabled=enabled;}\n    @JavascriptInterface public String getWorkspaceContext(){
+    @JavascriptInterface public boolean workspaceContextEnabled(){return contextEnabled;}
+    @JavascriptInterface public void setWorkspaceContextEnabled(boolean enabled){contextEnabled=enabled;}
+    @JavascriptInterface public String getWorkspaceContext(){
         try { JSONArray files=new JSONArray(); walk(root,"",files); StringBuilder out=new StringBuilder("Available app-private workspace files:\n"); for(int i=0;i<files.length();i++){JSONObject f=files.getJSONObject(i);out.append("- ").append(f.getString("path")).append(f.optBoolean("directory")?"/":"\n");} return out.toString(); }
         catch(Exception e){return "Workspace context unavailable.";}
     }
