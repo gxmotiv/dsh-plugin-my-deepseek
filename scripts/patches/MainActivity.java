@@ -15,6 +15,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.WebResourceResponse;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.Toast;
@@ -29,6 +30,9 @@ import com.wskbuild.mydeepseek.auth.DeepSeekUserTokenVault;
 import org.json.JSONObject;
 import java.util.Locale;
 import java.util.Map;
+import java.io.InputStream;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
 
 public class MainActivity extends BridgeActivity {
     private static final String DEEPSEEK_URL = "https://chat.deepseek.com/";
@@ -75,6 +79,8 @@ public class MainActivity extends BridgeActivity {
         WebView view = bridge.getWebView();
         view.setWebViewClient(new BridgeWebViewClient(bridge) {
             @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView webView, WebResourceRequest request) {
+                WebResourceResponse preview = WorkspacePreviewHandler.intercept(getApplicationContext(), request.getUrl());
+                if (preview != null) return preview;
                 captureDeepSeekHeaders(request);
                 return super.shouldInterceptRequest(webView, request);
             }
@@ -90,6 +96,7 @@ public class MainActivity extends BridgeActivity {
             @Override public void onPageFinished(WebView webView, String url) {
                 super.onPageFinished(webView, url);
                 if (!webMode && url != null && url.startsWith(bridge.getAppUrl())) webView.clearHistory();
+                if (webMode && url != null && "chat.deepseek.com".equalsIgnoreCase(Uri.parse(url).getHost())) injectWorkspaceBridge(webView);
             }
         });
 
@@ -128,6 +135,19 @@ public class MainActivity extends BridgeActivity {
                 return true;
             }
         });
+    }
+
+    private void injectWorkspaceBridge(WebView view) {
+        try (InputStream input = getAssets().open("workspace-bridge.js");
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[8192];
+            int count;
+            while ((count = input.read(buffer)) > 0) output.write(buffer, 0, count);
+            String script = new String(output.toByteArray(), StandardCharsets.UTF_8);
+            view.evaluateJavascript(script, null);
+        } catch (Exception error) {
+            android.util.Log.w("WorkspaceBridge", "Could not inject workspace bridge", error);
+        }
     }
 
     private void captureDeepSeekHeaders(WebResourceRequest request) {
@@ -209,6 +229,7 @@ public class MainActivity extends BridgeActivity {
         WebView view = getBridge().getWebView();
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(view, true);
+        view.addJavascriptInterface(new WorkspaceJavascriptBridge(this), "WorkspaceNative");
         view.loadUrl(DEEPSEEK_URL);
     }
 
@@ -216,6 +237,7 @@ public class MainActivity extends BridgeActivity {
         webMode = false;
         modeButton.setText("DeepSeek Web");
         WebView view = getBridge().getWebView();
+        view.removeJavascriptInterface("WorkspaceNative");
         view.loadUrl(getBridge().getAppUrl());
     }
 
