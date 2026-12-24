@@ -149,28 +149,48 @@
   }, true);
 
   const seenTools = new WeakSet();
+  function parseToolMarker(text) {
+    const start = text.indexOf('{"tool"');
+    if (start < 0) return null;
+    let depth = 0, quoted = false, escaped = false;
+    for (let i = start; i < text.length; i++) {
+      const ch = text[i];
+      if (quoted) {
+        if (escaped) escaped = false;
+        else if (ch === '\\') escaped = true;
+        else if (ch === '"') quoted = false;
+      } else if (ch === '"') quoted = true;
+      else if (ch === '{') depth++;
+      else if (ch === '}') {
+        depth--;
+        if (depth === 0) {
+          const raw = text.slice(start, i + 1);
+          try {
+            const obj = JSON.parse(raw);
+            if (['workspace_write','workspace_read','workspace_list'].includes(obj.tool)) return {raw,obj};
+          } catch (_) { return null; }
+        }
+      }
+    }
+    return null;
+  }
   function inspectToolMarkers() {
     const nodes = document.querySelectorAll('[data-message-author-role="assistant"],[data-testid*="message"],.markdown');
     nodes.forEach(node => {
       if (seenTools.has(node)) return;
-      const text = (node.innerText || '').trim();
-      const match = text.match(/\{\s*"tool"\s*:\s*"workspace_(?:write|read|list)"[\s\S]*?\}/);
-      if (!match) return;
-      try {
-        const obj = JSON.parse(match[0]);
-        if (!['workspace_write', 'workspace_read', 'workspace_list'].includes(obj.tool)) return;
-        seenTools.add(node);
-        const card = document.createElement('div');
-        card.style.cssText = 'margin:8px 0;padding:10px;border:1px solid #c18b35;border-radius:10px;background:#fff8e8;color:#222;font:13px system-ui';
-        const label = document.createElement('div');
-        label.textContent = 'Workspace tool request: ' + obj.tool + (obj.path ? ' · ' + obj.path : '');
-        const approve = document.createElement('button');
-        approve.textContent = 'Review and approve';
-        approve.style.cssText = 'margin-top:8px;padding:7px 10px;border:0;border-radius:7px;background:#245b9a;color:white';
-        approve.onclick = () => native.requestTool(match[0]);
-        card.append(label, approve);
-        node.appendChild(card);
-      } catch (_) {}
+      const parsed = parseToolMarker((node.innerText || '').trim());
+      if (!parsed) return;
+      seenTools.add(node);
+      const card = document.createElement('div');
+      card.style.cssText = 'margin:8px 0;padding:10px;border:1px solid #c18b35;border-radius:10px;background:#fff8e8;color:#222;font:13px system-ui';
+      const label = document.createElement('div');
+      label.textContent = 'Workspace tool request: ' + parsed.obj.tool + (parsed.obj.path ? ' · ' + parsed.obj.path : '');
+      const approve = document.createElement('button');
+      approve.textContent = 'Review and approve';
+      approve.style.cssText = 'margin-top:8px;padding:7px 10px;border:0;border-radius:7px;background:#245b9a;color:white';
+      approve.onclick = () => native.requestTool(parsed.raw);
+      card.append(label, approve);
+      node.appendChild(card);
     });
   }
   function scan() {
