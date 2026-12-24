@@ -53,6 +53,7 @@ public final class AgentPanelView extends ScrollView {
         provider.setAdapter(new ArrayAdapter<>(activity,android.R.layout.simple_spinner_dropdown_item,new String[]{"Auto · official free APIs","OpenRouter","Groq","Cohere","ModelScope","Cloudflare Workers AI","Gemini"}));
         mode.setAdapter(new ArrayAdapter<>(activity,android.R.layout.simple_spinner_dropdown_item,new String[]{"Chat","Expert · max 3 tool steps","Master · max 8 steps"}));
         selectors.addView(provider,new LinearLayout.LayoutParams(0,-2,1));selectors.addView(mode,new LinearLayout.LayoutParams(0,-2,1));root.addView(selectors);
+        root.addView(label("Auto priority: OpenRouter → Groq → Gemini → Cloudflare → Cohere → ModelScope. DeepSeek Web remains manual-only.",11));
         prompt=new EditText(activity);prompt.setTextColor(Color.WHITE);prompt.setHintTextColor(0xffaaaaaa);prompt.setHint("Describe the task for the agent…");prompt.setGravity(48);prompt.setMinLines(3);prompt.setMaxLines(6);root.addView(prompt,new LinearLayout.LayoutParams(-1,-2));
         TextView skillTitle=label("Skill packs",13);root.addView(skillTitle);
         LinearLayout skillGrid=new LinearLayout(activity);skillGrid.setOrientation(LinearLayout.VERTICAL);
