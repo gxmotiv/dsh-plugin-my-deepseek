@@ -65,6 +65,13 @@ public final class GatewayStore {
         catch (JSONException ignored) { }
     }
 
+    public static boolean isDeepSeekWebHost(String value) {
+        try {
+            String host=new java.net.URL(value).getHost().toLowerCase(Locale.ROOT);
+            return host.equals("deepseek.com")||host.endsWith(".deepseek.com");
+        } catch(Exception e) { return true; }
+    }
+
     private static boolean agentProviderAllowed(String id){return "openrouter".equals(id)||"groq".equals(id)||"cohere".equals(id)||"modelscope".equals(id)||"cloudflare".equals(id)||"gemini".equals(id);}
     private void enforceAgentProviderPolicy(){JSONArray old=providers(),out=new JSONArray();for(int i=0;i<old.length();i++){JSONObject p=old.optJSONObject(i);if(p==null)continue;try{JSONObject c=new JSONObject(p.toString());String id=c.optString("id","");c.put("agentAllowed",agentProviderAllowed(id));if(agentProviderAllowed(id)){c.put("freeTierEligible",true);int priority="openrouter".equals(id)?10:"groq".equals(id)?20:"gemini".equals(id)?30:"cloudflare".equals(id)?40:"cohere".equals(id)?50:60;c.put("priority",priority);}else c.put("freeTierEligible",false);out.put(c);}catch(Exception ignored){}}prefs.edit().putString(PROVIDERS,out.toString()).apply();}
 
@@ -110,6 +117,7 @@ public final class GatewayStore {
         if(name.isEmpty()||model.isEmpty()) throw new IllegalArgumentException("Provider name and model are required");
         if(!(url.startsWith("https://")||url.startsWith("http://127.0.0.1"))) throw new IllegalArgumentException("Provider base URL must use HTTPS");
         while(url.endsWith("/")) url=url.substring(0,url.length()-1);
+        if(isDeepSeekWebHost(url)) throw new SecurityException("DeepSeek Web is manual-only; it cannot be configured as a gateway API provider.");
         JSONObject next=new JSONObject().put("id",id).put("name",name).put("baseUrl",url).put("apiKeyRef",id).put("model",model)
             .put("dailyRequestCap",Math.max(0,input.optInt("dailyRequestCap",0)))
             .put("rpmCap",Math.max(0,input.optInt("rpmCap",0))).put("priority",Math.max(1,input.optInt("priority",50)))
@@ -137,7 +145,7 @@ public final class GatewayStore {
     public synchronized JSONArray candidates(String askedModel) {
         List<JSONObject> list=new ArrayList<>(); JSONArray a=providers();
         for(int i=0;i<a.length();i++){
-            JSONObject p=a.optJSONObject(i); if(p==null||!p.optBoolean("enabled",false)||keyFor(p).isEmpty())continue;
+            JSONObject p=a.optJSONObject(i); if(p==null||!p.optBoolean("enabled",false)||keyFor(p).isEmpty()||isDeepSeekWebHost(p.optString("baseUrl","")))continue;
             String id=p.optString("id"), model=p.optString("model");
             if(askedModel!=null&&!askedModel.isEmpty()&&!"auto".equalsIgnoreCase(askedModel)
                 &&!askedModel.equals(model)&&!askedModel.equals(id+"/"+model)&&!askedModel.startsWith(id+"/"))continue;
