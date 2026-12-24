@@ -51,6 +51,7 @@ public final class AgentRuntime {
             String mode=request.optString("mode","chat").toLowerCase(Locale.ROOT);
             if(!mode.equals("chat")&&!mode.equals("expert")&&!mode.equals("master"))return error("Mode must be Chat, Expert, or Master");
             String provider=request.optString("provider","auto").toLowerCase(Locale.ROOT);
+            if(!"auto".equals(provider)&&!isAgentProvider(provider))return error("Agent provider must be Auto or one of the six official free APIs. DeepSeek Web is manual-only.");
             stopped.set(false);pendingApprovalId="";approvalLatch=null;
             state=new JSONObject();
             try {
