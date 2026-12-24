@@ -39,6 +39,18 @@ public final class WorkspaceJavascriptBridge {
     @JavascriptInterface public boolean writeFile(String p,String s){try{byte[] b=(s==null?"":s).getBytes(StandardCharsets.UTF_8);if(b.length>2097152)return false;File f=resolve(p),d=f.getParentFile();if(d!=null&&!d.exists()&&!d.mkdirs())return false;Files.write(f.toPath(),b);return true;}catch(Exception e){return false;}}
     @JavascriptInterface public boolean deleteFile(String p){try{File f=resolve(p);return f.exists()&&deleteTree(f);}catch(Exception e){return false;}}
     @JavascriptInterface public boolean renameFile(String a,String b){try{File f=resolve(a),t=resolve(b),d=t.getParentFile();if(d!=null&&!d.exists()&&!d.mkdirs())return false;return f.exists()&&!t.exists()&&f.renameTo(t);}catch(Exception e){return false;}}
+    @JavascriptInterface public void showMissingFilesWarning(String missing) {
+        String prompt = "Please provide the missing " + (missing == null ? "styles.css and app.js" : missing.replace(",", " and ")) +
+            " as separate fenced code blocks, matching the existing index.html references. Do not resend index.html.";
+        activity.runOnUiThread(() -> new AlertDialog.Builder(activity)
+            .setTitle("Workspace files missing")
+            .setMessage("Referenced files missing — ask DeepSeek for styles.css and app.js")
+            .setNegativeButton("Close", null)
+            .setPositiveButton("Insert follow-up prompt", (dialog, which) -> {
+                WebView view = activity.getDeepSeekWebView();
+                if (view != null) view.evaluateJavascript("(function(){var e=document.querySelector('textarea:not([disabled])')||document.querySelector('[contenteditable=true]');if(!e)return;var v=" + JSONObject.quote(prompt) + ";if(e.value!==undefined){var p=Object.getPrototypeOf(e),d=Object.getOwnPropertyDescriptor(p,'value');if(d&&d.set)d.set.call(e,v);else e.value=v;}else e.textContent=v;e.dispatchEvent(new Event('input',{bubbles:true}));e.focus();})();", null);
+            }).show());
+    }
     @JavascriptInterface public String saveCodeBlocks(String payload, boolean preview) {
         try {
             if (payload == null || payload.length() > 9000000) return "error";
