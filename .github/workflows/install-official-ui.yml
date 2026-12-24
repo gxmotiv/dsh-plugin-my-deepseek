@@ -47,16 +47,14 @@ jobs:
           set -euxo pipefail
           python3 scripts/install-official-ui-patch.py
           python3 scripts/install-deepseek-web-mode.py
-          test -f android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/DeepSeekHashV1.java
-          test -f android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/DeepSeekStreamParser.java
-          test -f android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/DeepSeekWebClient.java
           test -f android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/AgentRuntime.java
           test -f android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/AgentTools.java
           test -f android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/AgentPanelView.java
           grep -q 'DeepSeek Web is manual-only' android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/AgentRuntime.java
           if grep -Eq 'DeepSeekWebClient|chat\\.deepseek\\.com|deepseek-web|ensureSelfTest|createSession|\\.complete\\(' android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/AgentRuntime.java; then echo 'Agent runtime must not call DeepSeek Web'; exit 1; fi
           if grep -q 'captureDeepSeekHeaders' android/android/app/src/main/java/com/wskbuild/mydeepseek/MainActivity.java; then echo 'Automatic DeepSeek header capture must remain disabled'; exit 1; fi
-          grep -q 'DeepSeekHashV1.solveHeader' android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/DeepSeekWebClient.java
+          if grep -Eq 'SESSION_HEADERS|setSessionHeaders|getSessionHeaders|hasFreshSessionHeaders' android/android/app/src/main/java/com/wskbuild/mydeepseek/auth/DeepSeekUserTokenVault.java; then echo 'DeepSeek session-header capture/storage must remain disabled'; exit 1; fi
+          test ! -f android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/DeepSeekWebClient.java
           grep -q '/v1/agent/start' android/android/app/src/main/java/com/wskbuild/mydeepseek/gateway/LocalGatewayService.java
           for skill in website-builder code-review android-debug web-research prompt-engineer sql-helper brainstorming writing-plans systematic-debugging tdd verification research grill-me to-spec; do test -s "android/android/app/src/main/assets/skills/$skill.md"; done
           test -s android/android/app/src/main/assets/skills/index.json
@@ -132,22 +130,20 @@ jobs:
             'com/wskbuild/mydeepseek/WorkspaceDrawer' \
             'com/wskbuild/mydeepseek/gateway/LocalGatewayService' \
             'com/wskbuild/mydeepseek/gateway/GatewayStore' \
-            'com/wskbuild/mydeepseek/gateway/DeepSeekHashV1' \
-            'com/wskbuild/mydeepseek/gateway/DeepSeekStreamParser' \
-            'com/wskbuild/mydeepseek/gateway/DeepSeekWebClient' \
             'com/wskbuild/mydeepseek/gateway/AgentRuntime' \
             'com/wskbuild/mydeepseek/gateway/AgentTools' \
             'com/wskbuild/mydeepseek/gateway/AgentPanelView' \
             'com/wskbuild/mydeepseek/auth/DeepSeekUserTokenVault'; do
             grep -Fq "$symbol" "$DEX_STRINGS" || { echo "Missing compiled DEX class: $symbol"; exit 1; }
           done
-          for method in setSessionHeaders getSessionHeaders hasFreshSessionHeaders setDeepSeekUserToken requestTool setWorkspaceContextEnabled getWorkspaceContext solveHeader ensureSelfTest createSession complete needsApproval; do
+          for method in setDeepSeekUserToken requestTool setWorkspaceContextEnabled getWorkspaceContext needsApproval skillAllowedTools skillMaxSteps officialEndpoint retryAfterSeconds; do
             grep -Fq "$method" "$DEX_STRINGS" || { echo "Missing compiled vault method: $method"; exit 1; }
           done
           unzip -Z1 "$APK" | grep -Fxq 'assets/workspace-bridge.js' || { echo 'Missing packaged workspace bridge JS'; exit 1; }
-          for skill in website-builder code-review android-debug web-research prompt-engineer sql-helper; do
+          for skill in website-builder code-review android-debug web-research prompt-engineer sql-helper brainstorming writing-plans systematic-debugging tdd verification research grill-me to-spec; do
             unzip -Z1 "$APK" | grep -Fxq "assets/skills/$skill.md" || { echo "Missing packaged skill asset: $skill"; exit 1; }
           done
+          unzip -Z1 "$APK" | grep -Fxq 'assets/skills/index.json' || { echo 'Missing packaged skills index'; exit 1; }
           rm -f "$DEX_STRINGS"
           echo 'Verified compiled provider/gateway/auth/workspace classes, vault methods, web UI bundles and packaged bridge.'
       - name: Upload debug APK
