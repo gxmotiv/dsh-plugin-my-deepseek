@@ -17,7 +17,7 @@
   shadow.append(fab);
 
   function attachOverlay() {
-    const parent = document.body || document.documentElement;
+    const parent = document.documentElement || document.body;
     if (parent && host.parentNode !== parent) parent.appendChild(host);
     host.style.setProperty('z-index', '2147483647', 'important');
     host.style.setProperty('visibility', 'visible', 'important');
@@ -43,7 +43,7 @@
   }
   function readCode(card) {
     const candidates = [
-      ...card.querySelectorAll('pre code, pre, [data-testid*="code"], [class*="code-content"], [class*="CodeMirror"], .monaco-editor textarea, textarea')
+      ...card.querySelectorAll('pre code, pre, code, [data-language], [data-lang], [data-testid*="code"], [class*="code-content"], [class*="CodeMirror"], .monaco-editor textarea, textarea')
     ];
     for (const el of candidates) {
       const value = (el.value || el.innerText || el.textContent || '').trim();
@@ -52,13 +52,13 @@
     return { value: '', node: null };
   }
   function findArtifactCards() {
-    const tabs = [...document.querySelectorAll('button,[role="tab"],[role="button"]')];
+    const tabs = [...document.querySelectorAll('button,[role="tab"],[role="button"],[data-testid*="tab"]')];
     const codeTabs = tabs.filter(x => /^\s*code\s*$/i.test(x.innerText || x.getAttribute('aria-label') || ''));
     const result = [];
     for (const tab of codeTabs) {
       let p = tab;
       for (let i = 0; i < 7 && p; i++, p = p.parentElement) {
-        const labels = [...p.querySelectorAll('button,[role="tab"],[role="button"]')].map(x => (x.innerText || '').trim().toLowerCase());
+        const labels = [...p.querySelectorAll('button,[role="tab"],[role="button"],[data-testid*="tab"]')].map(x => (x.innerText || x.getAttribute('aria-label') || '').trim().toLowerCase());
         if (labels.includes('preview') && (p.querySelector('pre,code,[data-testid*="code"],textarea,.monaco-editor') || labels.length >= 2)) {
           result.push(p); break;
         }
