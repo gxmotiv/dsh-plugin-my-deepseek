@@ -1,12 +1,159 @@
-(function(){
- if(window.__gxWorkspaceBridgeInstalled)return;
- var n=window.WorkspaceNative;if(!n)return;window.__gxWorkspaceBridgeInstalled=true;
- var host=document.createElement('div');host.style.cssText='position:fixed;z-index:2147483647;right:14px;bottom:18px';document.documentElement.appendChild(host);
- var root=host.attachShadow({mode:'open'}),style=document.createElement('style');
- style.textContent='button{font:14px system-ui;color:#fff;background:#245b9a;border:0;border-radius:24px;padding:11px 15px;box-shadow:0 4px 18px #0008}';
- root.append(style);var fab=document.createElement('button');fab.textContent='Workspace';fab.onclick=function(){n.openDrawer()};root.append(fab);
- function language(code){var s=((code.className||'')+' '+(code.parentElement.className||'')).toLowerCase();var m=s.match(/(html|css|javascript|typescript|jsx|tsx|react|js|ts)/);return m?m[1]:''}
- function run(code,lang){var p=/^\\s*(<!doctype html|<html)/i.test(code)||lang==='html'?'index.html':lang==='css'?'styles.css':'app.js';if(n.writeFile(p,code))n.openDrawer()}
- function scan(){document.querySelectorAll('pre > code').forEach(c=>{if(c.dataset.gxWorkspaceAction)return;var l=language(c);if(!l)return;c.dataset.gxWorkspaceAction='1';var wrap=document.createElement('span');wrap.style.cssText='display:block;text-align:right;margin-top:6px';var sr=wrap.attachShadow({mode:'open'});var st=document.createElement('style');st.textContent='button{font:12px system-ui;padding:7px 10px;border-radius:8px;background:#245b9a;color:white;border:0}';var b=document.createElement('button');b.textContent='Run in Workspace';b.onclick=function(){run(c.innerText,l)};sr.append(st,b);c.parentElement.appendChild(wrap)})}
- var observer=new MutationObserver(scan);observer.observe(document.documentElement,{childList:true,subtree:true});var href=location.href;setInterval(function(){if(location.href!==href){href=location.href;scan()}},800);scan();
+(function () {
+  if (window.__gxWorkspaceBridgeInstalled) return;
+  const native = window.WorkspaceNative;
+  if (!native) return;
+  window.__gxWorkspaceBridgeInstalled = true;
+
+  const host = document.createElement('div');
+  host.id = '__gx_workspace_overlay';
+  host.style.cssText = 'position:fixed!important;right:12px!important;bottom:16px!important;z-index:2147483647!important;display:block!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important';
+  const shadow = host.attachShadow({ mode: 'open' });
+  const style = document.createElement('style');
+  style.textContent = ':host{all:initial}button{font:600 13px system-ui;color:#fff;background:#245b9a;border:1px solid #ffffff55;border-radius:22px;padding:11px 15px;box-shadow:0 4px 18px #0009;cursor:pointer;pointer-events:auto}';
+  shadow.append(style);
+  const fab = document.createElement('button');
+  fab.textContent = 'Workspace';
+  fab.addEventListener('click', () => native.openDrawer());
+  shadow.append(fab);
+
+  function attachOverlay() {
+    const parent = document.body || document.documentElement;
+    if (parent && host.parentNode !== parent) parent.appendChild(host);
+    host.style.setProperty('z-index', '2147483647', 'important');
+    host.style.setProperty('visibility', 'visible', 'important');
+    host.style.setProperty('display', 'block', 'important');
+  }
+  attachOverlay();
+
+  function languageOf(node, source) {
+    const hint = ((node?.className || '') + ' ' + (node?.getAttribute?.('data-language') || '') + ' ' +
+      (node?.getAttribute?.('data-lang') || '') + ' ' + (source || '')).toLowerCase();
+    const m = hint.match(/(html|css|javascript|typescript|tsx|jsx|react|js|ts|python|json)/);
+    if (m) return m[1];
+    if (/^\s*<!doctype html|^\s*<html[\s>]/i.test(source || '')) return 'html';
+    if (/^\s*[\w.#-]+\s*\{[^}]*:[^}]*\}/.test(source || '')) return 'css';
+    return 'javascript';
+  }
+  function targetPath(lang, source) {
+    if (/^\s*<!doctype html|^\s*<html[\s>]/i.test(source) || lang === 'html') return 'index.html';
+    if (lang === 'css') return 'styles.css';
+    if (lang === 'json') return 'data.json';
+    if (lang === 'python') return 'main.py';
+    return 'app.js';
+  }
+  function readCode(card) {
+    const candidates = [
+      ...card.querySelectorAll('pre code, pre, [data-testid*="code"], [class*="code-content"], [class*="CodeMirror"], .monaco-editor textarea, textarea')
+    ];
+    for (const el of candidates) {
+      const value = (el.value || el.innerText || el.textContent || '').trim();
+      if (value) return { value, node: el };
+    }
+    return { value: '', node: null };
+  }
+  function findArtifactCards() {
+    const tabs = [...document.querySelectorAll('button,[role="tab"],[role="button"]')];
+    const codeTabs = tabs.filter(x => /^\s*code\s*$/i.test(x.innerText || x.getAttribute('aria-label') || ''));
+    const result = [];
+    for (const tab of codeTabs) {
+      let p = tab;
+      for (let i = 0; i < 7 && p; i++, p = p.parentElement) {
+        const labels = [...p.querySelectorAll('button,[role="tab"],[role="button"]')].map(x => (x.innerText || '').trim().toLowerCase());
+        if (labels.includes('preview') && (p.querySelector('pre,code,[data-testid*="code"],textarea,.monaco-editor') || labels.length >= 2)) {
+          result.push(p); break;
+        }
+      }
+    }
+    return [...new Set(result)];
+  }
+  function injectCardButton(card) {
+    if (card.querySelector('[data-gx-workspace-save="1"]')) return;
+    const header = card.querySelector('header') || card.querySelector('[class*="header"]') ||
+      card.querySelector('[role="tablist"]')?.parentElement || card;
+    const wrap = document.createElement('span');
+    wrap.dataset.gxWorkspaceSave = '1';
+    wrap.style.cssText = 'display:inline-flex!important;align-items:center!important;justify-content:flex-end!important;margin:6px 4px!important;position:relative!important;z-index:20!important';
+    const sr = wrap.attachShadow({ mode: 'open' });
+    const st = document.createElement('style');
+    st.textContent = 'button{font:600 12px system-ui;padding:7px 10px;border-radius:9px;background:#245b9a;color:white;border:0;cursor:pointer}';
+    const b = document.createElement('button');
+    b.textContent = 'Save to App Workspace';
+    b.addEventListener('click', async () => {
+      let code = readCode(card);
+      if (!code.value) {
+        const codeTab = [...card.querySelectorAll('button,[role="tab"]')].find(x => /^\s*code\s*$/i.test(x.innerText || ''));
+        if (codeTab) { codeTab.click(); await new Promise(r => setTimeout(r, 120)); code = readCode(card); }
+      }
+      if (!code.value && native.readClipboard) code.value = native.readClipboard() || '';
+      if (!code.value) { native.showMessage('Open the Code tab, copy the code, then tap Save to App Workspace again.'); return; }
+      const lang = languageOf(code.node || card, code.value);
+      const path = targetPath(lang, code.value);
+      if (native.writeFile(path, code.value)) {
+        native.showMessage('Saved ' + path + ' to app-private workspace/');
+        native.openDrawer();
+      } else native.showMessage('Could not save code. Check the 2 MB file limit.');
+    });
+    sr.append(st, b);
+    header.appendChild(wrap);
+  }
+  function injectLegacyCodeButtons() {
+    document.querySelectorAll('pre > code, pre code').forEach(code => {
+      if (code.dataset.gxWorkspaceSave) return;
+      const source = (code.innerText || code.textContent || '').trim();
+      if (!source) return;
+      code.dataset.gxWorkspaceSave = '1';
+      const lang = languageOf(code, source);
+      const wrap = document.createElement('span');
+      wrap.style.cssText = 'display:block!important;text-align:right!important;margin:6px 0!important';
+      const sr = wrap.attachShadow({ mode: 'open' });
+      const st = document.createElement('style');
+      st.textContent = 'button{font:600 12px system-ui;padding:7px 10px;border-radius:8px;background:#245b9a;color:#fff;border:0}';
+      const b = document.createElement('button');
+      b.textContent = 'Run in Workspace';
+      b.addEventListener('click', () => {
+        const path = targetPath(lang, source);
+        if (native.writeFile(path, source)) native.openDrawer();
+        else native.showMessage('Could not save code to workspace/');
+      });
+      sr.append(st, b);
+      (code.parentElement || code).appendChild(wrap);
+    });
+  }
+
+  const seenTools = new WeakSet();
+  function inspectToolMarkers() {
+    const nodes = document.querySelectorAll('[data-message-author-role="assistant"],[data-testid*="message"],.markdown');
+    nodes.forEach(node => {
+      if (seenTools.has(node)) return;
+      const text = (node.innerText || '').trim();
+      const match = text.match(/\{\s*"tool"\s*:\s*"workspace_(?:write|read|list)"[\s\S]*?\}/);
+      if (!match) return;
+      try {
+        const obj = JSON.parse(match[0]);
+        if (!['workspace_write', 'workspace_read', 'workspace_list'].includes(obj.tool)) return;
+        seenTools.add(node);
+        const card = document.createElement('div');
+        card.style.cssText = 'margin:8px 0;padding:10px;border:1px solid #c18b35;border-radius:10px;background:#fff8e8;color:#222;font:13px system-ui';
+        const label = document.createElement('div');
+        label.textContent = 'Workspace tool request: ' + obj.tool + (obj.path ? ' · ' + obj.path : '');
+        const approve = document.createElement('button');
+        approve.textContent = 'Review and approve';
+        approve.style.cssText = 'margin-top:8px;padding:7px 10px;border:0;border-radius:7px;background:#245b9a;color:white';
+        approve.onclick = () => native.requestTool(match[0]);
+        card.append(label, approve);
+        node.appendChild(card);
+      } catch (_) {}
+    });
+  }
+  function scan() {
+    attachOverlay();
+    findArtifactCards().forEach(injectCardButton);
+    injectLegacyCodeButtons();
+    inspectToolMarkers();
+  }
+  const observer = new MutationObserver(scan);
+  observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'aria-selected', 'data-state'] });
+  let lastUrl = location.href;
+  setInterval(() => { if (location.href !== lastUrl) { lastUrl = location.href; scan(); } attachOverlay(); }, 700);
+  scan();
 })();
