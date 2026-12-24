@@ -248,6 +248,7 @@ public final class AgentRuntime {
     private void finish(String phase,String message){synchronized(lock){try{state.put("running",false).put("state",phase).put("message",message);}catch(Exception ignored){}}}
     private JSONObject snapshot(){try{return new JSONObject(state.toString());}catch(Exception e){return new JSONObject();}}
     private JSONObject error(String message){try{return new JSONObject().put("ok",false).put("error",message);}catch(Exception e){return new JSONObject();}}
+    private static String trimSlash(String value){if(value==null)return "";String s=value.trim();while(s.endsWith("/"))s=s.substring(0,s.length()-1);return s;}
     private String clip(String s,int max){if(s==null)return "";return s.length()>max?s.substring(0,max):s;}
     public void shutdown(){stop();worker.shutdownNow();}
 }
