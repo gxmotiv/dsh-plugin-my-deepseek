@@ -86,8 +86,8 @@
     const html=blocks.find(b=>b.lang==='html');
     const missing=html?followupForMissing(html.content,available):[];
     if(missing.length){
-      const warn=document.createElement('div');warn.textContent='Referenced files missing — ask DeepSeek for '+missing.join(' and ');warn.style.cssText='flex-basis:100%;color:#ffd27a;font-weight:700';wrap.appendChild(warn);
-      const prompt=document.createElement('button');prompt.textContent='Insert follow-up prompt';prompt.onclick=()=>setComposer('Please provide the missing '+missing.join(' and ')+' as separate fenced code blocks, matching the existing index.html references. Do not resend index.html.');wrap.appendChild(prompt);
+      if(typeof native.showMissingFilesWarning==='function')native.showMissingFilesWarning(missing.join(','));
+      const warn=document.createElement('div');warn.textContent='Referenced files missing — ask DeepSeek for styles.css and app.js';warn.style.cssText='flex-basis:100%;color:#ffd27a;font-weight:700';wrap.appendChild(warn);
     }
     const bulk=document.createElement('button');bulk.textContent='Save all to Workspace';
     bulk.onclick=()=>{if(saveFiles(blocks,blocks.length===1&&blocks[0].lang==='html'&&!missing.length)){native.showMessage('Saved '+blocks.length+' file(s) to app-private workspace/');if(!(blocks.length===1&&blocks[0].lang==='html'&&!missing.length))native.openDrawer();}else native.showMessage('Could not save code blocks. Check the 2 MB per-file limit.');};
