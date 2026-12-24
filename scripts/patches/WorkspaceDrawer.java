@@ -29,7 +29,7 @@ public final class WorkspaceDrawer {
         WebView view=currentPreview.get();
         if(view!=null) view.post(()->view.loadUrl("https://appassets.androidplatform.net/workspace/index.html?run="+System.currentTimeMillis()));
     }
-    public static void show(MainActivity activity) {
+    public static void showPreview(MainActivity activity) { show(activity, true); }\n    public static void show(MainActivity activity) { show(activity, false); }\n    private static void show(MainActivity activity, boolean openPreview) {
         Dialog dialog = new Dialog(activity);
         LinearLayout root = new LinearLayout(activity); root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(14, 12, 14, 12); root.setBackgroundColor(Color.rgb(20,24,30));
@@ -70,7 +70,7 @@ public final class WorkspaceDrawer {
         AgentPanelView agent=new AgentPanelView(activity);
         workTab.setOnClickListener(v->show(content,work));previewTab.setOnClickListener(v->{show(content,prev);refreshCurrentPreview();});
         agentTab.setOnClickListener(v->show(content,agent));
-        refresh.run();show(content,work);
+        refresh.run();show(content,openPreview?prev:work);if(openPreview)refreshCurrentPreview();
         dialog.setContentView(root);android.view.Window w=dialog.getWindow();if(w!=null){w.setBackgroundDrawableResource(android.R.color.transparent);w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT);}dialog.show();if(dialog.getWindow()!=null)dialog.getWindow().setLayout(-1,-1);
     }
     private static void walk(MainActivity a,File root,File dir,LinearLayout list,EditText path,EditText editor){File[] files=dir.listFiles();if(files==null)return;java.util.Arrays.sort(files,(x,y)->x.getName().compareToIgnoreCase(y.getName()));for(File f:files){String rel=root.toURI().relativize(f.toURI()).getPath();Button b=button(a,(f.isDirectory()?"📁 ":"📄 ")+rel);list.addView(b);if(f.isFile())b.setOnClickListener(v->{try{path.setText(rel);path.setTag(rel);editor.setText(new String(Files.readAllBytes(f.toPath()),StandardCharsets.UTF_8));}catch(Exception ignored){}});else walk(a,root,f,list,path,editor);}}
