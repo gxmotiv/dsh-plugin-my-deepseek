@@ -1,5 +1,7 @@
 package com.wskbuild.mydeepseek;
 
+import com.wskbuild.mydeepseek.gateway.AgentPanelView;
+
 import android.app.Dialog;
 import android.graphics.Color;
 import android.graphics.Typeface;
